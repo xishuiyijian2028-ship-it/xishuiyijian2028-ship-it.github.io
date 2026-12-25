@@ -1,0 +1,3528 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>全球生物柴油全景监测系统</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <script src="./static_api_shim.js"></script>
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="./echarts.min.js"></script>
+  <script src="./mini_charts.js"></script>
+  <script src="./xlsx_exporter.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left"></div>
+    <div class="brand">
+      <div class="brand-title">全球生物柴油全景监测系统</div>
+      <div class="brand-sub">价格/价差/利润监测 × 供需平衡与全球贸易流地图 | 欧洲 · 美国 · 巴西 · 中国 · 东南亚</div>
+    </div>
+    <div class="topbar-controls">
+      <div class="ctrl-group" title="全局图表时间窗口（近3年/近5年含公开5年期货与CARB LCFS历史）">
+        <span class="ctrl-label">周期</span>
+        <button class="pill-btn" data-range="1m">近1月</button>
+        <button class="pill-btn" data-range="3m">近3月</button>
+        <button class="pill-btn" data-range="6m">近6月</button>
+        <button class="pill-btn active" data-range="1y">近1年</button>
+        <button class="pill-btn" data-range="3y">近3年</button>
+        <button class="pill-btn" data-range="5y">近5年</button>
+      </div>
+      <button class="action-btn ocu-trigger-btn" id="btnOneClickRefresh" type="button" title="打开全源一键更新中心：上传/解析最新 Argus 报告、同步翡翠AI数据库、拉取官方能源/EIA/Eurostat海关与实证市场信息，并同步至 zp.jade23.com">🔄 一键更新</button>
+    </div>
+  </header>
+
+  <!-- ==================== TOP-LEVEL TWO-PILLAR MODULE SWITCHER ==================== -->
+  <div class="module-nav-bar">
+    <div class="module-nav-inner">
+      <div class="module-switcher" id="moduleSwitcher">
+        <button class="module-btn active" data-module="cockpit">⚡ 30秒一眼达驾驶舱 <span class="mod-tag">交易员首屏 · 价格/利润/策略</span></button>
+        <button class="module-btn" data-module="price">📈 价格 · 价差 · 加工利润 <span class="mod-tag">能源裂解+Argus日频 · 10板块</span></button>
+        <button class="module-btn" data-module="sd">🌍 供需平衡与全球贸易流 <span class="mod-tag">地图+年/月/周度 · 5板块</span></button>
+        <button class="module-btn" data-module="trading">🎯 交易建构 <span class="mod-tag">美豆油/棕榈油/欧洲/龙头股 · 4板块</span></button>
+        <button class="module-btn" data-module="oilworld">📰 油世界-生柴 <span class="mod-tag">OIL WORLD 专题 · 9期研报</span></button>
+      </div>
+      <div class="module-hint" id="moduleHintText">当前板块：30秒交易员一眼达驾驶舱 — CBOT豆油 · DCE/BMD棕榈油 · 欧洲柴油/菜油 · 美国RIN/RD利润与最新交易台策略（点击任意指标直接弹窗看走势）</div>
+    </div>
+  </div>
+
+  <main class="container">
+    <!-- ==================== MODULE 0: 30-SECOND TRADER COCKPIT (一眼达驾驶舱) ==================== -->
+    <div class="module-section active" id="module-cockpit">
+      <!-- Row 0: Morning Pulse & Quick Jump Banner -->
+      <section class="ck-pulse">
+        <div class="ck-pulse-top">
+          <div class="ck-pulse-meta">
+            <span class="ck-date-pill" id="ckAsOf">数据截止：--</span>
+            <span class="ck-sent-pill ck-sent-mixed" id="ckSentPill">盘面定调加载中…</span>
+            <span class="ck-breadth" id="ckBreadth">涨跌广度 --</span>
+          </div>
+          <div class="ck-quick-links" id="ckQuickLinks">
+            <button class="ck-jump-btn" data-jump-mod="price" data-jump-tab="daily" type="button">📰 日度点评全文</button>
+            <button class="ck-jump-btn" data-jump-mod="trading" data-jump-tab="cbot" type="button">🎯 交易建构归因</button>
+            <button class="ck-jump-btn" data-jump-mod="price" data-jump-tab="margins" type="button">🧮 利润对比/测算</button>
+            <button class="ck-jump-btn" data-jump-mod="sd" data-jump-tab="map" type="button">🌍 供需与贸易流</button>
+          </div>
+        </div>
+        <div class="ck-pulse-headline" id="ckHeadline">正在汇总全球生柴核心盘面、加工利润、套利窗口与交易台最新策略…</div>
+      </section>
+
+      <!-- Row 1: 4 Trader Pillars (US SBO/RD/RIN | Palm/POGO/Asia | EU Gasoil/RSO/ARA | Signals & Arbs) -->
+      <section class="ck-pillars" id="ckPillarsGrid"></section>
+
+      <!-- Row 2: Core Price/Spread/Margin Percentile Matrix (Left) | Live Strategy Wire (Right) -->
+      <section class="ck-main-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="card-title">📊 生柴核心价格 · 价差 · 加工利润一表通览</span>
+              <span class="card-sub">一眼看清绝对水平、日变动、30日均值与 2026 历史分位（点击任意行弹出完整历史曲线）</span>
+            </div>
+            <div class="seg-switch" id="ckMatrixFilter">
+              <button class="seg-btn active" data-ckf="all" type="button">全部核心</button>
+              <button class="seg-btn" data-ckf="margin" type="button">加工利润</button>
+              <button class="seg-btn" data-ckf="spread" type="button">价差/套利</button>
+              <button class="seg-btn" data-ckf="bench" type="button">油料/合规</button>
+            </div>
+          </div>
+          <div class="table-wrap" style="max-height:575px;">
+            <table class="ustf-pro-table">
+              <thead>
+                <tr>
+                  <th>核心指标</th>
+                  <th class="r">最新值</th>
+                  <th class="r">日变动</th>
+                  <th class="r">30日均值</th>
+                  <th class="r">2026 分位</th>
+                  <th class="c">状态灯</th>
+                </tr>
+              </thead>
+              <tbody id="ckMatrixBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="card-title" id="ckWireTitle">⚡ 今日策略极简要点</span>
+              <span class="card-sub" id="ckWireSub">聚焦价格 · 价差 · 加工利润变动与重要市场/政策评论（与下方贸易供需不重复）</span>
+            </div>
+            <div class="seg-switch" id="ckWireSwitch">
+              <button class="seg-btn active" data-ckw="today" type="button">今日</button>
+              <button class="seg-btn" data-ckw="recent3" type="button">近3日</button>
+              <button class="seg-btn" data-ckw="oilworld" type="button">油世界</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="ck-wire-compact ck-wire-scroll" id="ckWireList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Row 3: Standalone Daily Important Trade & S&D Data Updates + Desk Commentary -->
+      <section class="ck-data-updates-sec">
+        <div class="card" id="ckDataUpdatesCard">
+          <div class="card-header">
+            <div>
+              <span class="card-title">📦 当日重要贸易和供需数据更新</span>
+              <span class="card-sub" id="ckDataUpdatesSub">聚焦当日发布的重要海关贸易流与供需官方数据 · 简述核心数据并做出评论</span>
+            </div>
+            <button class="ck-mini-link" data-jump-mod="sd" data-jump-tab="map" type="button">进入供需与贸易流 →</button>
+          </div>
+          <div class="card-body">
+            <div class="ck-du-grid" id="ckDataUpdatesList"></div>
+            <div class="ck-du-freshness" id="ckDataFreshness"></div>
+          </div>
+        </div>
+      </section>
+    </div><!-- /#module-cockpit -->
+
+    <!-- ==================== MODULE 1: PRICE / SPREAD / MARGIN ==================== -->
+    <div class="module-section" id="module-price">
+    <!-- ==================== 5 REGIONAL CLICKABLE KPI CARDS ==================== -->
+    <section class="kpi-grid">
+      <div class="kpi-card kpi-eu kpi-clickable" data-kpi-code="eu_rme_fob" data-kpi-compare="eu_ucome_fob,eu_fame0_fob,eu_hvo2_fob" title="点击查看欧洲 RME / UCOME / FAME 0 / HVO 历史走势">
+        <div class="kpi-top"><span class="kpi-label">🇪🇺 欧洲 RME (FOB ARA)</span><span class="kpi-date" id="kpiEuDate">--</span></div>
+        <div class="kpi-val-row"><span class="kpi-val num" id="kpiEuVal">--</span><span class="kpi-unit">$/t</span><span class="kpi-click-hint">📈 走势</span></div>
+        <div class="kpi-sub"><span id="kpiEuChg">--</span><span id="kpiEuSub">UCOME -- | HVO --</span></div>
+      </div>
+
+      <div class="kpi-card kpi-us kpi-clickable" data-kpi-code="us_rd_margin_avg" data-kpi-compare="us_rd_margin_sbo,us_rd_margin_uco,us_rd_margin_tallow,us_margin_rd_canola" title="点击查看美国 USGC RD 分原料加工利润历史走势">
+        <div class="kpi-top"><span class="kpi-label">🇺🇸 美国 USGC RD 利润</span><span class="kpi-date" id="kpiUsDate">--</span></div>
+        <div class="kpi-val-row"><span class="kpi-val num" id="kpiUsVal">--</span><span class="kpi-unit">¢/USG</span><span class="kpi-click-hint">📈 走势</span></div>
+        <div class="kpi-sub"><span id="kpiUsChg">--</span><span id="kpiUsSub">D4 RIN -- | BOHO --</span></div>
+      </div>
+
+      <div class="kpi-card kpi-latam kpi-clickable" data-kpi-code="br_b100_paulinia" data-kpi-compare="br_b100_araucaria,br_b100_senador" title="点击查看巴西三大枢纽 B100 生物柴油价格历史走势">
+        <div class="kpi-top"><span class="kpi-label">🇧🇷 巴西 B100 (Paulinia)</span><span class="kpi-date" id="kpiBrDate">--</span></div>
+        <div class="kpi-val-row"><span class="kpi-val num" id="kpiBrVal">--</span><span class="kpi-unit">$/m³</span><span class="kpi-click-hint">📈 走势</span></div>
+        <div class="kpi-sub"><span id="kpiBrChg">--</span><span id="kpiBrSub">阿SME -- | 巴豆油 --</span></div>
+      </div>
+
+      <div class="kpi-card kpi-cn kpi-clickable" data-kpi-code="cn_ucome_fob" data-kpi-compare="cn_hvo2_fob,cn_saf_fob,cn_uco_fob" title="点击查看中国 UCOME / HVO II / SAF / UCO 价格历史走势">
+        <div class="kpi-top"><span class="kpi-label">🇨🇳 中国 UCOME (FOB)</span><span class="kpi-date" id="kpiCnDate">--</span></div>
+        <div class="kpi-val-row"><span class="kpi-val num" id="kpiCnVal">--</span><span class="kpi-unit">$/t</span><span class="kpi-click-hint">📈 走势</span></div>
+        <div class="kpi-sub"><span id="kpiCnChg">--</span><span id="kpiCnSub">HVO II -- | UCO --</span></div>
+      </div>
+
+      <div class="kpi-card kpi-sea kpi-clickable" data-kpi-code="sea_hvo2_fob" data-kpi-compare="sea_ucome_fob,sea_saf_red_fob,sea_pome_my_fob" title="点击查看东南亚马六甲 HVO / UCOME / SAF / POME 历史走势">
+        <div class="kpi-top"><span class="kpi-label">🇲🇾 东南亚 HVO (FOB马六甲)</span><span class="kpi-date" id="kpiSeaDate">--</span></div>
+        <div class="kpi-val-row"><span class="kpi-val num" id="kpiSeaVal">--</span><span class="kpi-unit">$/t</span><span class="kpi-click-hint">📈 走势</span></div>
+        <div class="kpi-sub"><span id="kpiSeaChg">--</span><span id="kpiSeaSub">POGO -- | POME --</span></div>
+      </div>
+    </section>
+
+    <!-- ==================== NAVIGATION TABS ==================== -->
+    <nav class="tabs-bar">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="refined">1. 汽柴油裂解价差与结构</button>
+        <button class="tab-btn" data-tab="daily">2. 日度价格变化与点评</button>
+        <button class="tab-btn" data-tab="global">3. 全球总览与跨区套利</button>
+        <button class="tab-btn" data-tab="europe">4. 欧洲 (ARA/RED/碳票)</button>
+        <button class="tab-btn" data-tab="us">5. 美国 (RIN/LCFS/RD利润)</button>
+        <button class="tab-btn" data-tab="latam">6. 巴西与阿根廷</button>
+        <button class="tab-btn" data-tab="china">7. 中国 (UCO/UCOME/HVO)</button>
+        <button class="tab-btn" data-tab="sea">8. 东南亚 (POGO/POME/印马)</button>
+        <button class="tab-btn" data-tab="margins">9. 全球利润对比与测算器</button>
+        <button class="tab-btn" data-tab="explorer">10. 全量报价库与市场要闻</button>
+      </div>
+      <div class="benchmark-hint" id="benchmarkHint">数据来源：CME/NYMEX 实时期货与2027远期曲线 + U.S. EIA 官方现货 + 翡翠AI MCP（CFTC/ICE 基金持仓 &amp; DCE 棕榈油）+ Argus Biofuels / Americas 每日自动同步。</div>
+    </nav>
+
+    <!-- ==================== TAB 1: REFINED PRODUCTS CRACKS & FORWARD STRUCTURE ==================== -->
+    <section class="tab-panel active" id="tab-refined">
+      <!-- Executive Command Banner -->
+      <div class="ustf-hero">
+        <div class="ustf-hero-top">
+          <div style="flex:1;min-width:280px;">
+            <div class="ustf-hero-title">⛽ 全球汽柴油裂解价差、远期结构与基金持仓监测台 (Refined Products Cracks &amp; Structure)</div>
+            <div class="ustf-hero-sub">锚定成品油能量底座与生物柴油传导枢纽：实证整合 <b>CME/NYMEX 5年日频及2027全曲线</b> + <b>U.S. EIA 官方日度现货</b> + <b>Argus 2026 ICE柴油/RINS/RVO</b> + <b>翡翠AI MCP CFTC/ICE 管理基金周报</b></div>
+            <div class="ustf-hero-badges" id="refHeroBadges" style="margin-top:7px;"></div>
+          </div>
+          <div class="ustf-hero-actions">
+            <a class="ustf-btn-export-primary" href="./exports/Refined_Products_Cracks_2021_2026.xlsx" download="Refined_Products_Cracks_2021_2026.xlsx" style="text-decoration:none;">📥 导出汽柴油裂解 Excel (.xlsx)</a>
+          </div>
+        </div>
+        <div class="ustf-kpi-strip" id="refKpiStrip"></div>
+      </div>
+
+      <!-- ROW 1: Key Desk Takeaways (3 Institutional Analysis Cards) -->
+      <div class="eutf-poles-grid">
+        <div class="eutf-pole-card pole-policy">
+          <div class="eutf-pole-head">
+            <span class="badge badge-eu">核心要点 ① · 裂解格局</span>
+            <span class="eutf-pole-stat">美汽柴 -$33.97/b</span>
+          </div>
+          <div class="eutf-pole-title">「柴强汽弱」延续但高位双双回落，炼厂利润仍由柴油主导</div>
+          <div class="eutf-pole-body">截至 12-16 实测：<b>美 ULSD 减 RINS 净裂解仍达 +$46.16/b</b>（含 RINS $55.45/b）、<b>西北欧 ICE 柴油裂解 +$44.92/b</b>，较 10–11 月 $60–$85/b 极端高位明显回吐但仍居近 5 年强势区间；反观 <b>美 RBOB 汽油减 RINS 净裂解仅 +$12.19/b</b>，美汽柴油价差维持 <b>-$33.97/b</b> 深度倒挂，冬季汽油淡季过剩与中间馏分油刚需分化显著。</div>
+        </div>
+
+        <div class="eutf-pole-card pole-asia">
+          <div class="eutf-pole-head">
+            <span class="badge badge-cn">核心要点 ② · 远期曲线与月差</span>
+            <span class="eutf-pole-stat">202703/04 换季跳升</span>
+          </div>
+          <div class="eutf-pole-title">柴油近月维持浅 Back、汽油呈现典型冬夏规格换季结构</div>
+          <div class="eutf-pole-body">实时 <b>202701–202712</b> 曲线显示：<b>ULSD 柴油</b>近月 M1–M2 维持 <b>+0.40¢/g 浅 Back</b>，裂解曲线从近月 $55/b 平缓收至远月 $46/b，反映冬季取暖油需求支撑后远期温和修复；<b>RBOB 汽油</b> M1–M2 仅 +0.05¢/g 近乎平水，但 <b>2027-03→04 夏季低 RVP 换季月差大幅负值跳升</b>，夏季裂解曲线抬升至 $30+/b 后逐月回落。</div>
+        </div>
+
+        <div class="eutf-pole-card pole-atl">
+          <div class="eutf-pole-head">
+            <span class="badge badge-us">核心要点 ③ · 持仓拥挤度与生柴传导</span>
+            <span class="eutf-pole-stat">RBOB多87.4%分位</span>
+          </div>
+          <div class="eutf-pole-title">基金「多汽油、砍柴油」显著分化；RINS 回落同步压制生柴利润</div>
+          <div class="eutf-pole-body">CFTC/ICE 周报（截至 12-08）显示：<b>RBOB 汽油管理基金净多 76,910 张（5年 87.4% 高位拥挤）</b>，而 <b>欧洲 ICE 柴油净多单周大减 9,856 张至 41,601 张</b>（5年 36%）、<b>美国 ULSD 净多骤降至 2,292 张</b>（5年 19.2% 低位）。同步地，<b>D4/D6 RINs 从 200+ 高位回落至 166.75 / 122.25¢/g</b>（RVO 成本降至 $9.29/b），叠加油品回调直接拉低美国 RD 利润与欧洲 RME/HVO 绝对价。</div>
+        </div>
+      </div>
+
+      <!-- ROW 2: 2026 Daily Cracks & RINs + 5-Year Seasonal Range Band -->
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="card-title">2026 欧美汽柴油裂解价差与 RINS/RVO 日度联动</span>
+              <span class="card-sub">$/bbl · 剥离 RVO 成本看真实炼厂净裂解，追踪柴油高位回落节奏</span>
+            </div>
+            <div class="seg-switch" id="refCrackModeSwitch">
+              <button class="seg-btn active" data-cm="diesel">🚛 欧美柴油裂解</button>
+              <button class="seg-btn" data-cm="gas">⛽ 美汽油(含/减RIN)</button>
+              <button class="seg-btn" data-cm="rins">📜 RINS &amp; 汽柴价差</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="chartRefCracks2026" style="width:100%;height:330px;"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="card-title" id="refSeasonTitle">美国 RBOB 汽油 WTI 裂解 · 5年季节性</span>
+              <span class="card-sub">2026 当年红线 vs 2025/2024 + 近 5 年区间阴影带（2021–2025）</span>
+            </div>
+            <div class="seg-switch" id="refSeasonSwitch">
+              <button class="seg-btn active" data-sk="us_rbob_crack">美汽油裂解</button>
+              <button class="seg-btn" data-sk="us_ulsd_crack">美柴油裂解</button>
+              <button class="seg-btn" data-sk="us_gas_diesel">美汽柴价差</button>
+              <button class="seg-btn" data-sk="usgc_gas_basis">美湾汽油贴水</button>
+              <button class="seg-btn" data-sk="usgc_jet_diesel">美航煤-柴油</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="chartRefSeasonal" style="width:100%;height:330px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 3: Live 2027 Forward Curves (Timespreads + Forward Crack Curve) -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="card-title">2027 成品油远期结构实时曲线：月差结构 (Timespreads) × 裂解远期曲线 (Forward Crack)</span>
+            <span class="card-sub">CME/NYMEX 202701–202712 连续 12 个月合约实时抓取 · 对比最新 vs 前日 vs 一周前及日度变化柱</span>
+          </div>
+          <div class="seg-switch" id="refCurveProdSwitch">
+            <button class="seg-btn active" data-cp="rbob">⛽ 美国 RBOB 汽油 (202701–12)</button>
+            <button class="seg-btn" data-cp="ulsd">🚛 美国 ULSD 柴油 (202701–12)</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="grid-2-eq" style="margin-bottom:0;">
+            <div class="eutf-cy-box">
+              <div class="eutf-cy-head"><span id="refCurveTsTitle">美国 RBOB 汽油 2027 月差远期曲线 (¢/gal)</span></div>
+              <div id="chartRefCurveTs" style="width:100%;height:285px;"></div>
+            </div>
+            <div class="eutf-cy-box">
+              <div class="eutf-cy-head"><span id="refCurveCrkTitle">美国 RBOB 汽油 2027 裂解远期曲线 ($/bbl)</span></div>
+              <div id="chartRefCurveCrk" style="width:100%;height:285px;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 4: Weekly Fund Positioning (COT) vs Cracks + Quantitative Desk Snapshot Matrix -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="card-title">欧美成品油管理基金持仓周报 (CFTC / ICE COT) vs 裂解价差</span>
+              <span class="card-sub">柱：管理基金净多持仓 (张，左轴) · 线：对应裂解价差 ($/b，右轴) · 来源：翡翠AI MCP</span>
+            </div>
+            <div class="seg-switch" id="refCotSwitch">
+              <button class="seg-btn active" data-ck="rbob">美国汽油 RBOB</button>
+              <button class="seg-btn" data-ck="ice_gasoil">欧洲柴油 ICE</button>
+              <button class="seg-btn" data-ck="ulsd">美国柴油 ULSD</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="chartRefCot" style="width:100%;height:330px;"></div>
+            <div class="ustf-feed-strip" id="refCotStrip"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="card-title">汽柴油裂解、现货基差、RINS 与持仓量化快照矩阵</span>
+              <span class="card-sub">实证最新值 · 日/周变动 · 5年历史分位 · 核心信号</span>
+            </div>
+          </div>
+          <div class="table-wrap" style="max-height:392px;">
+            <table class="ustf-pro-table">
+              <thead>
+                <tr>
+                  <th>板块</th>
+                  <th>核心指标</th>
+                  <th class="c">日期</th>
+                  <th class="r">最新值</th>
+                  <th class="r">变动</th>
+                  <th style="width:106px;">历史分位</th>
+                  <th>市场信号</th>
+                  <th>来源</th>
+                </tr>
+              </thead>
+              <tbody id="refMatrixBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 5: Data Update Channels & Automation Roadmap -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="card-title">📡 成品油裂解与结构全套指标 · 数据更新渠道与自动化覆盖矩阵</span>
+            <span class="card-sub">明确区分「已接入免费/内部自动更新渠道」与「需商业纸货/资讯订阅的扩展指标」</span>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="ustf-pro-table">
+            <thead>
+              <tr>
+                <th style="width:205px;">指标类别</th>
+                <th>涵盖核心序列</th>
+                <th>推荐更新渠道</th>
+                <th style="width:140px;">更新频率</th>
+                <th style="width:115px;">成本属性</th>
+                <th class="c" style="width:100px;">当前状态</th>
+              </tr>
+            </thead>
+            <tbody id="refChannelsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: DAILY PRICE ACTION & ARGUS BRIEFING ==================== -->
+    <section class="tab-panel" id="tab-daily">
+      <!-- Archive Control Bar -->
+      <div class="daily-archive-bar">
+        <div class="daily-archive-left">
+          <span class="daily-archive-stat" id="dailyArchiveStat">📚 日度点评归档加载中...</span>
+          <div class="daily-date-pills" id="dailyRecentPills"></div>
+        </div>
+        <div class="daily-archive-right">
+          <button class="btn-outline" id="btnDailyPrev" title="查看上一期归档">◀ 上一期</button>
+          <select id="dailyDateSelect" title="选择任意归档交易日"></select>
+          <button class="btn-outline" id="btnDailyNext" title="查看下一期归档">下一期 ▶</button>
+        </div>
+      </div>
+
+      <!-- Executive Desk Verdict Hero Banner -->
+      <div class="daily-hero" id="dailyHero">
+        <div class="daily-hero-meta" id="dailyHeroMeta"></div>
+        <div class="daily-hero-title" id="dailyHeroTitle">正在加载最新 Argus 日度简报...</div>
+        <div class="daily-hero-summary" id="dailyHeroSummary"></div>
+        <div class="daily-pulse-grid" id="dailyPulseGrid"></div>
+      </div>
+
+      <!-- Row 1: Top Movers Chart + Spreads/Margins/Arbs Delta Matrix -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">当日核心品种涨跌幅排行</span><span class="card-sub" id="dailyMoverSub">日涨跌幅(%) · 点击柱条弹出历史曲线</span></div>
+            <div class="seg-switch" id="dailyMoverSwitch">
+              <button class="seg-btn active" data-mb="all">全部核心</button>
+              <button class="seg-btn" data-mb="fuel">成品燃料</button>
+              <button class="seg-btn" data-mb="feedstock">原料能源</button>
+              <button class="seg-btn" data-mb="credit">碳票/RIN</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="chartDailyMovers" class="chart-box-tall"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">价差 · 加工利润 · 跨区套利 日度变化矩阵</span><span class="card-sub" id="dailyMatrixSub">点击任意行查看历史走势与分位</span></div>
+            <div class="seg-switch" id="dailyMatrixSwitch">
+              <button class="seg-btn active" data-dm="margins">加工利润</button>
+              <button class="seg-btn" data-dm="spreads">核心价差</button>
+              <button class="seg-btn" data-dm="arbs">跨区套利</button>
+              <button class="seg-btn" data-dm="credits">碳票/RIN</button>
+            </div>
+          </div>
+          <div class="table-wrap" style="max-height:464px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>指标</th>
+                  <th class="c">区域</th>
+                  <th class="r">当日值</th>
+                  <th class="r">日变动</th>
+                  <th class="r">涨跌幅</th>
+                  <th class="c">2026分位</th>
+                  <th class="c">信号</th>
+                </tr>
+              </thead>
+              <tbody id="dailyMatrixBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 2: Argus Key Events & Policy Intelligence Cards -->
+      <div class="card">
+        <div class="card-header">
+          <div><span class="card-title">Argus 评论重点关注信息事件与政策追踪</span><span class="card-sub" id="dailyEventsSub">每日提炼核心催化 · 关联品种可一键穿透走势</span></div>
+          <div class="seg-switch" id="dailyEventFilter">
+            <button class="seg-btn active" data-ef="all">全部事件</button>
+            <button class="seg-btn" data-ef="bearish">利空催化</button>
+            <button class="seg-btn" data-ef="bullish">利多催化</button>
+            <button class="seg-btn" data-ef="mixed">分化/政策</button>
+          </div>
+        </div>
+        <div class="event-grid" id="dailyEventsGrid"></div>
+      </div>
+
+      <!-- Row 3: 5 Regional Desk Commentaries -->
+      <div class="reg-desk-grid" id="dailyRegionalDesk"></div>
+
+      <!-- Row 4: Full Daily Benchmark Price Action Table -->
+      <div class="card">
+        <div class="card-header">
+          <div><span class="card-title">五大区域基准品种日度价格变化全表</span><span class="card-sub" id="dailyBenchSub">点击任意行查看完整历史曲线</span></div>
+          <div class="seg-switch" id="dailyRegionFilter">
+            <button class="seg-btn active" data-dr="ALL">全部区域</button>
+            <button class="seg-btn" data-dr="EU">🇪🇺 欧洲</button>
+            <button class="seg-btn" data-dr="US">🇺🇸 美国</button>
+            <button class="seg-btn" data-dr="LATAM">🇧🇷 南美</button>
+            <button class="seg-btn" data-dr="CN">🇨🇳 中国</button>
+            <button class="seg-btn" data-dr="SEA">🇲🇾 东南亚</button>
+          </div>
+        </div>
+        <div class="table-wrap" style="max-height:430px;">
+          <table>
+            <thead>
+              <tr>
+                <th class="c">区域</th>
+                <th>品种基准</th>
+                <th>单位</th>
+                <th class="r">前日价</th>
+                <th class="r">当日价</th>
+                <th class="r">日变动</th>
+                <th class="r">日涨跌幅</th>
+                <th class="r">折美元($/t)</th>
+                <th class="c">2026分位</th>
+              </tr>
+            </thead>
+            <tbody id="dailyBenchBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Row 5: Archived Briefings History Index -->
+      <div class="card">
+        <div class="card-header">
+          <div><span class="card-title">每日价格变化与点评 · 历史归档目录</span><span class="card-sub">点击任意历史交易日即可回溯当日全景快照与 Argus 重点点评</span></div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <input type="text" id="dailyArchiveSearch" placeholder="检索日期或点评关键词..." style="width:200px;" />
+            <div class="seg-switch" id="dailyArchiveMode">
+              <button class="seg-btn active" data-am="recent">近30期</button>
+              <button class="seg-btn" data-am="curated">仅精编点评</button>
+              <button class="seg-btn" data-am="all">全部归档</button>
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap" style="max-height:320px;">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:115px;">日期</th>
+                <th class="c" style="width:82px;">归档类型</th>
+                <th class="c" style="width:128px;">市场基调</th>
+                <th>当日核心点评标题</th>
+                <th class="c" style="width:92px;">涨 / 跌</th>
+                <th style="width:185px;">领跌 / 领涨</th>
+                <th class="c" style="width:62px;">事件</th>
+              </tr>
+            </thead>
+            <tbody id="dailyArchiveTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: GLOBAL OVERVIEW & ARBITRAGE ==================== -->
+    <section class="tab-panel" id="tab-global">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">五大区域核心品种最新价格天梯</span><span class="card-sub">统一折算 $/t · 点击任意柱条查看历史走势</span></div>
+            <div class="seg-switch" id="globalSnapSwitch">
+              <button class="seg-btn active" data-cat="biodiesel">生物柴油</button>
+              <button class="seg-btn" data-cat="hvo_rd">HVO/RD</button>
+              <button class="seg-btn" data-cat="saf">SAF航煤</button>
+              <button class="seg-btn" data-cat="feedstock">核心原料</button>
+              <button class="seg-btn" data-cat="marine">船用生柴</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="chartGlobalBar" class="chart-box-tall"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">五大区域历史价格叠加走势</span><span class="card-sub" id="globalLineSub">统一折算 $/t · 点击下方标签增删对比</span></div>
+          </div>
+          <div class="chip-wrap" id="globalChips"></div>
+          <div class="card-body">
+            <div id="chartGlobalLine" class="chart-box"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cross-Region Arbitrage Spread Chart + Argus Arb Window Table -->
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">跨区套利价差历史轨迹</span><span class="card-sub">$/t · 点击下方矩阵行可切换叠加</span></div>
+            <div class="seg-switch" id="arbGroupSwitch">
+              <button class="seg-btn active" data-ag="eu_asia">欧亚套利 (ARA vs 中/马)</button>
+              <button class="seg-btn" data-ag="sea_cn">东南亚 vs 中国 (反倾销分化)</button>
+              <button class="seg-btn" data-ag="americas">美欧 vs 南美/中国</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="chartArbHistory" class="chart-box-sm"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">Argus 官方海运套利窗口实时信号</span><span class="card-sub" id="arbDateLabel">--</span></div>
+          </div>
+          <div class="table-wrap" style="max-height:355px;">
+            <table style="font-size:11.5px;">
+              <thead>
+                <tr>
+                  <th style="padding:7px 6px;">航线</th>
+                  <th style="padding:7px 6px;">品类</th>
+                  <th style="padding:7px 6px;">船型</th>
+                  <th class="r" style="padding:7px 6px;">起运($/t)</th>
+                  <th class="r" style="padding:7px 6px;">目的($/t)</th>
+                  <th class="r" style="padding:7px 6px;">价差</th>
+                  <th class="c" style="padding:7px 6px;">整船</th>
+                  <th class="c" style="padding:7px 6px;">拼船</th>
+                  <th class="c" style="padding:7px 6px;" title="以年度约 228 个交易日为分母的开启占比，非自然年 365 天">开启占比</th>
+                </tr>
+              </thead>
+              <tbody id="arbWindowBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Global Cross-Region Spread Matrix -->
+      <div class="card">
+        <div class="card-header">
+          <div><span class="card-title">全球跨区核心价差监测矩阵</span><span class="card-sub">点击任意行弹出完整历史曲线与分位分布</span></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>跨区价差指标</th>
+                <th>计算公式</th>
+                <th class="c">最新日期</th>
+                <th class="r">最新值($/t)</th>
+                <th class="r">日变动</th>
+                <th class="r">近30日均值</th>
+                <th class="r">2026中位数</th>
+                <th class="r">2026区间(低~高)</th>
+                <th class="c">2026分位</th>
+              </tr>
+            </thead>
+            <tbody id="globalArbMatrixBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: EUROPE ==================== -->
+    <section class="tab-panel" id="tab-europe">
+      <div class="mini-stats" id="euStatsStrip"></div>
+
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">欧洲 ARA 全品类生物燃料价格</span><span class="card-sub">$/t</span></div>
+            <div class="seg-switch" id="euPriceMode">
+              <button class="seg-btn active" data-mode="outright">绝对价格</button>
+              <button class="seg-btn" data-mode="diff">对 ICE 柴油升水</button>
+            </div>
+          </div>
+          <div class="card-body"><div id="chartEuPrices" class="chart-box"></div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">欧洲核心品种价差与加工毛利</span><span class="card-sub">$/t</span></div>
+            <div class="seg-switch" id="euMarginMode">
+              <button class="seg-btn active" data-mode="margins">加工净毛利 (RME/UCOME/HVO/SAF)</button>
+              <button class="seg-btn" data-mode="spreads">品种价差 (RME-FAME0 / SAF-HVO)</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="chartEuMargins" class="chart-box"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="card-title">🇺🇸−🇪🇺 美国 SME − 欧洲 RME 跨大西洋价差季节性 (2016–2026)</span>
+              <span class="card-sub" id="euUsSeasonSub">美元/吨 · 2026 当年红线 vs 近5年均值与区间带 (2021–2025) · 点击年份自由叠加对比</span>
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+              <div class="seg-switch" id="euUsSeasonYearSwitch">
+                <button class="seg-btn active" data-yr="2025" type="button">2025</button>
+                <button class="seg-btn active" data-yr="2024" type="button">2024</button>
+                <button class="seg-btn" data-yr="2023" type="button">2023</button>
+                <button class="seg-btn" data-yr="2022" type="button">2022</button>
+                <button class="seg-btn" data-yr="2021" type="button">2021</button>
+                <button class="seg-btn" data-yr="2019" type="button">2019</button>
+                <button class="seg-btn active" data-yr="band" type="button">近5年带</button>
+              </div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="chartEuUsSpreadSeasonal" class="chart-box"></div>
+            <div class="ustf-feed-strip" id="euUsSeasonStrip" style="margin-top:8px;"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="card-title">🇪🇺→🇺🇸 欧洲对美生柴出口 / 美自欧进口 vs 跨大西洋价差相关性验证</span>
+              <span class="card-sub" id="euUsCorrSub">2019–2026 历史全景：美国 SME − 欧洲 RME 价差 ($/t) vs 美国自欧洲生柴进口</span>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <div class="seg-switch" id="euUsCorrViewSwitch">
+                <button class="seg-btn active" data-cv="hist" type="button">2019–2026全景</button>
+                <button class="seg-btn" data-cv="taxud2026" type="button">2026欧对美出口</button>
+              </div>
+              <div id="euUsHistControls" style="display:flex;gap:5px;align-items:center;">
+                <div class="seg-switch" id="euUsUnitSwitch">
+                  <button class="seg-btn active" data-un="wt" type="button">万吨</button>
+                  <button class="seg-btn" data-un="kbbl" type="button">千桶</button>
+                </div>
+                <div class="seg-switch" id="euUsHistSrcSwitch">
+                  <button class="seg-btn active" data-hs="eia" type="button">EIA进口</button>
+                  <button class="seg-btn" data-hs="census" type="button">美海关(至10月)</button>
+                </div>
+              </div>
+              <div id="euUsTaxudControls" style="display:none;gap:5px;align-items:center;">
+                <div class="seg-switch" id="euUsSpreadBenchSwitch">
+                  <button class="seg-btn active" data-sb="ucome" type="button">NYH−UCOME</button>
+                  <button class="seg-btn" data-sb="fame0" type="button">NYH−FAME0</button>
+                  <button class="seg-btn" data-sb="sme" type="button">NYH−SME</button>
+                </div>
+                <div class="seg-switch" id="euUsLagSwitch">
+                  <button class="seg-btn active" data-lg="lead1" type="button">领先1月</button>
+                  <button class="seg-btn" data-lg="same" type="button">同月</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="chartEuUsArbCorr" class="chart-box"></div>
+            <div class="ustf-feed-strip" id="euUsCorrStrip" style="margin-top:8px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">欧洲核心原料价格走势</span><span class="card-sub">菜油 RSO(折$/t) · UCO · 牛油 · POME · 葵油</span></div>
+          </div>
+          <div class="card-body"><div id="chartEuFeedstocks" class="chart-box-sm"></div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">欧洲合规碳票与海运指标</span><span class="card-sub">德国 GHG (€/tCO2e) · 荷兰 LRE (€c/kg) · 英国 RTFC (p)</span></div>
+          </div>
+          <div class="card-body"><div id="chartEuTickets" class="chart-box-sm"></div></div>
+        </div>
+      </div>
+
+      <!-- Germany 2027 Frozen THG/GHG Ticket Unfreezing Risk Monitor -->
+      <div class="eu-risk-card">
+        <div class="eu-risk-top">
+          <span class="eu-risk-title">⚠️ 德国 2027 冻结碳票解冻风险预警（4 Mt CO₂eq ≈ 100 万吨 HVO 实物替代）</span>
+          <span class="ck-lamp ck-lamp-closed">2027 票证供给扰动 · 重点盯防</span>
+        </div>
+        <div class="eu-risk-grid" id="euDeRiskStrip"></div>
+        <div class="eu-risk-note">
+          <b>核心机制与对冲：</b>德国在 2025–2026 年暂停结转的存量 GHG 碳票（合计约 <b>4 Mt CO₂eq</b>，折合约 <b>100 万吨 HVO 实物掺混量</b>，相当于 2027 欧洲 HVO 预计增量 133 万吨的 75%）将于 <b>2027 年重新解冻入市</b>。虽然 2026 年终止双倍计算及 2027 年 GHG 配额上调将吸收部分票证供给，但若持票方集中抛售，仍将阶段性削弱欧洲 2027 实物 HVO 掺混增速并压制德国 GHG 与 HVO II 溢价。
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div><span class="card-title">欧洲 RED 远期掉期期限结构 (Forward Swap Curve)</span><span class="card-sub" id="euSwapSub">--</span></div>
+          <div class="seg-switch" id="euSwapMode">
+            <button class="seg-btn active" data-sm="fame">FAME 系 (RME/UCOME/FAME0/SME)</button>
+            <button class="seg-btn" data-sm="hefa">HEFA 系 (HVO II / SAF)</button>
+          </div>
+        </div>
+        <div class="card-body"><div id="chartEuSwaps" class="chart-box-sm"></div></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: UNITED STATES ==================== -->
+    <section class="tab-panel" id="tab-us">
+      <div class="mini-stats" id="usStatsStrip"></div>
+
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">美湾 USGC 可再生柴油 (RD) 分原料加工利润</span><span class="card-sub">Argus 官方日频指标 (¢/USG)</span></div>
+          </div>
+          <div class="card-body"><div id="chartUsRdMargin" class="chart-box"></div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">BOHO 价差 vs D4/D6 RINs 核心联动</span><span class="card-sub">豆油相对柴油溢价 (¢/USG) 驱动 RINs 定价</span></div>
+          </div>
+          <div class="card-body"><div id="chartUsBohoRin" class="chart-box"></div></div>
+        </div>
+      </div>
+
+      <!-- Dedicated US RD Margin Spread vs Soybean Oil (Other Oils - SBO) -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="card-title">美湾 USGC 其他油脂相对豆油制生柴 (RD) 加工利润差</span>
+            <span class="card-sub">以豆油 RD 利润为 0 轴基准（其他油脂 − 豆油，¢/USG）· 直观追踪 45Z 取消 ILUC 后豆油相对废油/牛油的边际竞争力切换</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="chartUsRdMarginDiff" class="chart-box-sm"></div>
+          <div class="ustf-feed-strip" id="usRdDiffStrip" style="margin-top:8px;"></div>
+        </div>
+      </div>
+
+      <!-- Cross-Region RD Arbitrage Daily Pair (US SBO vs BR Tallow + US RD Export to EU) -->
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="card-title">🇺🇸−🇧🇷 RD 利润差（美豆油 − 巴西牛油）</span>
+              <span class="card-sub" id="usBrTallowSub">¢/USG · 自动日更（8.0×(巴牛油到美湾−美湾毛豆油)+23¢ 45Z/LCFS净差 · 0轴以上豆油胜出）</span>
+            </div>
+            <div class="seg-switch" id="usBrTallowMode">
+              <button class="seg-btn active" data-btm="daily" type="button">日线走势</button>
+              <button class="seg-btn" data-btm="vs_br" type="button">vs 巴西牛油进口</button>
+              <button class="seg-btn" data-btm="vs_world" type="button">vs 美全球牛油进口</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="chartUsBrTallowArb" class="chart-box-sm"></div>
+            <div class="ustf-feed-strip" id="usBrTallowStrip" style="margin-top:6px;"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="card-title">🇺🇸→🇪🇺 美国 RD 出口欧洲套利利润（CNUCO 路径）</span>
+              <span class="card-sub" id="usEuRdSub">¢/USG · 自动日更（欧HVO II − 跨洋海运22¢ − 美湾CNUCO加工成本 · 解释美国维持净出口）</span>
+            </div>
+            <div class="seg-switch" id="usEuRdMode">
+              <button class="seg-btn active" data-erm="daily" type="button">日线走势</button>
+              <button class="seg-btn" data-erm="vs_kt" type="button">vs 对欧RD出口(万吨)</button>
+              <button class="seg-btn" data-erm="vs_val" type="button">vs 对欧出口额($M)</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="chartUsEuRdArb" class="chart-box-sm"></div>
+            <div class="ustf-feed-strip" id="usEuRdStrip" style="margin-top:6px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">美国成品生柴、RD 与 SAF 价格</span><span class="card-sub">¢/USG</span></div>
+            <div class="seg-switch" id="usFuelMode">
+              <button class="seg-btn active" data-fm="r100">加州 R100 / R99 / SAF</button>
+              <button class="seg-btn" data-fm="b100">B100 / B99 枢纽价与生柴毛利</button>
+            </div>
+          </div>
+          <div class="card-body"><div id="chartUsFuels" class="chart-box-sm"></div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">美国废油/植物油原料与 LCFS 碳积分</span><span class="card-sub">原料 ¢/lb (左) · LCFS $/t (右)</span></div>
+            <div class="seg-switch" id="usFeedMode">
+              <button class="seg-btn active" data-fd="feed">原料 (SBO/UCO/BFT/DCO/YG)</button>
+              <button class="seg-btn" data-fd="lcfs">碳积分 (CA LCFS / OR / WA / CCA)</button>
+            </div>
+          </div>
+          <div class="card-body"><div id="chartUsFeedLcfs" class="chart-box-sm"></div></div>
+        </div>
+      </div>
+
+      <!-- 45Z Tax Credit & CI Reference Table -->
+      <div class="card">
+        <div class="card-header">
+          <div><span class="card-title">美国 45Z 清洁燃料税抵 ($/USG) 与加州 LCFS 碳强度 (CI) 路径参考表</span><span class="card-sub">来源：Argus Americas Biofuels 官方测算口径</span></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>原料路径</th>
+                <th class="r">2025 45Z BD</th>
+                <th class="r">2025 45Z RD</th>
+                <th class="r">2025 45Z SAF</th>
+                <th class="r">2026 45Z BD*</th>
+                <th class="r">2026 45Z RD*</th>
+                <th class="r">2026 45Z SAF*</th>
+                <th class="r">加州 RD CI (gCO2e/MJ)</th>
+                <th class="r">加州 LCFS 单加仑价值</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><b>豆油 Soybean Oil</b></td><td class="r num">$0.32</td><td class="r num">$0.21</td><td class="r num">$0.56</td><td class="r num pos">$0.64</td><td class="r num pos">$0.53</td><td class="r num">$0.53</td><td class="r num">62.59</td><td class="r num">23.02 ¢/USG</td></tr>
+              <tr><td><b>菜籽油 Canola Oil</b></td><td class="r num">$0.00</td><td class="r num">$0.00</td><td class="r num">$0.00</td><td class="r num pos">$0.32</td><td class="r num pos">$0.21</td><td class="r num">$0.21</td><td class="r num">~65.0</td><td class="r num">~20 ¢/USG</td></tr>
+              <tr><td><b>牛油 Tallow (BFT)</b></td><td class="r num">$0.74</td><td class="r num">$0.64</td><td class="r num">$1.11</td><td class="r num">$0.74</td><td class="r num">$0.64</td><td class="r num">$0.64</td><td class="r num">40.75</td><td class="r num">51.62 ¢/USG</td></tr>
+              <tr><td><b>餐厨废油 UCO</b></td><td class="r num">$0.74</td><td class="r num">$0.64</td><td class="r num">$1.11</td><td class="r num">$0.74</td><td class="r num">$0.64</td><td class="r num">$0.64</td><td class="r num">29.12</td><td class="r num pos">66.85 ¢/USG</td></tr>
+              <tr><td><b>蒸馏玉米油 DCO</b></td><td class="r num">$0.85</td><td class="r num">$0.74</td><td class="r num">$1.30</td><td class="r num pos">$0.85</td><td class="r num pos">$0.74</td><td class="r num">$0.74</td><td class="r num">33.92</td><td class="r num pos">60.56 ¢/USG</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card-body" style="padding-top:6px;">
+          <div class="formula-note">* 注：2026 年美国 45Z 规则剔除间接土地利用变化 (ILUC) 惩罚项，抬升北美本土豆油/菜油的 BD、RD 税抵（豆油 BD 由 $0.32 升至 $0.64/USG，菜油由 $0 起征）；SAF 税抵则较 2025 年下调（如 DCO 由 $1.30 降至 $0.74、牛油/UCO 由 $1.11 降至 $0.64/USG），并限制非北美原料资格。表中为 Argus 测算参考值，非政策法定上限。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: BRAZIL & ARGENTINA ==================== -->
+    <section class="tab-panel" id="tab-latam">
+      <div class="mini-stats" id="latamStatsStrip"></div>
+
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">巴西三大枢纽 B100 与阿根廷 SME 走势</span><span class="card-sub">统一折算 $/t 对比巴/阿豆油成本</span></div>
+          </div>
+          <div class="card-body"><div id="chartLatamPrices" class="chart-box"></div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">巴西 B100 & 阿根廷 SME 加工利润与粗价差</span><span class="card-sub">$/t · 生柴价格 vs 豆油原料成本</span></div>
+          </div>
+          <div class="card-body"><div id="chartLatamMargins" class="chart-box"></div></div>
+        </div>
+      </div>
+
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">南美豆油对 CBOT 基差贴水与巴西本土原料</span><span class="card-sub">巴西巴拉那瓜 / 阿根廷基差 (¢/lb) · 圣保罗豆油/牛油 (BRL/t)</span></div>
+            <div class="seg-switch" id="latamFeedMode">
+              <button class="seg-btn active" data-lf="basis">南美豆油 CBOT 基差 (¢/lb)</button>
+              <button class="seg-btn" data-lf="brl">巴西国内豆油/牛油 (BRL/t)</button>
+            </div>
+          </div>
+          <div class="card-body"><div id="chartLatamFeeds" class="chart-box-sm"></div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">拉美交付 RD / SAF、巴西牛油及乙醇参考</span><span class="card-sub">巴西南方交付 RD/SAF ($/t) · 巴西 FOB 无水乙醇 ($/m³)</span></div>
+          </div>
+          <div class="card-body"><div id="chartLatamExtra" class="chart-box-sm"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: CHINA ==================== -->
+    <section class="tab-panel" id="tab-china">
+      <div class="mini-stats" id="cnStatsStrip"></div>
+
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">中国出口生柴全谱系价格走势</span><span class="card-sub">UCOME · HVO II · HVO IV · SAF · 广州 B24 ($/t)</span></div>
+          </div>
+          <div class="card-body"><div id="chartCnProducts" class="chart-box"></div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">中国 UCOME / HVO II / SAF 出口加工毛利</span><span class="card-sub">$/t · 基于国内 UCO 含税到港折算成本</span></div>
+          </div>
+          <div class="card-body"><div id="chartCnMargins" class="chart-box"></div></div>
+        </div>
+      </div>
+
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">中国废油原料价格：FOB 出口 vs 国内含税到港</span><span class="card-sub">普级/加氢/EPA UCO ($/t) · 国内含税 (元/吨)</span></div>
+            <div class="seg-switch" id="cnFeedMode">
+              <button class="seg-btn active" data-cf="usd">美元口径 ($/t)</button>
+              <button class="seg-btn" data-cf="cny">国内人民币含税 (CNY/t)</button>
+            </div>
+          </div>
+          <div class="card-body"><div id="chartCnFeeds" class="chart-box-sm"></div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">中国内外贸价差 & 欧中出口套利价差</span><span class="card-sub">$/t · 实时监测中国出口欧洲窗口与内部结构</span></div>
+          </div>
+          <div class="card-body"><div id="chartCnArb" class="chart-box-sm"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 6: SOUTHEAST ASIA ==================== -->
+    <section class="tab-panel" id="tab-sea">
+      <div class="mini-stats" id="seaStatsStrip"></div>
+
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">东南亚生物燃料与新加坡船燃价格走势</span><span class="card-sub">马六甲 UCOME / HVO / SAF (RED & CORSIA) · 新加坡 B24/B30 ($/t)</span></div>
+          </div>
+          <div class="card-body"><div id="chartSeaProducts" class="chart-box"></div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">POGO 与 BOGO 价差 (植物油 − 柴油核心风向标)</span><span class="card-sub">$/t · 价差转负意味着棕榈油直接掺混经济性打开</span></div>
+          </div>
+          <div class="card-body"><div id="chartSeaPogo" class="chart-box"></div></div>
+        </div>
+      </div>
+
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">东南亚原料价格全景：棕榈油 / POME / PFAD / UCO</span><span class="card-sub">$/t · 印马棕榈液油、马棕期货、马来/印尼 POME & PFAD</span></div>
+          </div>
+          <div class="card-body"><div id="chartSeaFeeds" class="chart-box-sm"></div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">东南亚加工利润与马六甲 vs 中国溢价</span><span class="card-sub">$/t · 直观体现欧盟反倾销税下的区域溢价分化</span></div>
+          </div>
+          <div class="card-body"><div id="chartSeaMargins" class="chart-box-sm"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 7: GLOBAL MARGINS & CALCULATOR ==================== -->
+    <section class="tab-panel" id="tab-margins">
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">全球五大区域生物柴油 & HVO/RD 加工利润对比</span><span class="card-sub">统一折算 $/t · 一览全球最高盈利洼地</span></div>
+            <div class="seg-switch" id="marginCompMode">
+              <button class="seg-btn active" data-mm="hefa">HVO / RD / SAF 加氢系</button>
+              <button class="seg-btn" data-mm="fame">FAME / B100 / SME 酯化系</button>
+            </div>
+          </div>
+          <div class="card-body"><div id="chartGlobalMarginComp" class="chart-box"></div></div>
+        </div>
+
+        <!-- Interactive Margin & Arbitrage Calculator -->
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">生物柴油 / HVO / SAF 利润与跨区套利测算器</span><span class="card-sub">实时载入最新 Argus 实盘价</span></div>
+          </div>
+          <div class="card-body">
+            <div class="preset-bar" id="calcPresets" style="margin-bottom:11px;">
+              <span style="font-size:11.5px;color:#64748b;">一键载入情景：</span>
+              <button class="preset-btn active" data-preset="eu_rme">欧洲 RME</button>
+              <button class="preset-btn" data-preset="eu_hvo">欧洲 HVO II</button>
+              <button class="preset-btn" data-preset="cn_ucome">中国 UCOME</button>
+              <button class="preset-btn" data-preset="cn_hvo_eu">中国 HVO→欧洲套利</button>
+              <button class="preset-btn" data-preset="sea_hvo_eu">东南亚 HVO→欧洲套利</button>
+              <button class="preset-btn" data-preset="br_b100">巴西 B100</button>
+              <button class="preset-btn" data-preset="ar_sme">阿根廷 SME</button>
+            </div>
+
+            <div class="calc-result-grid">
+              <div class="calc-metric" id="calcResBox1">
+                <div class="calc-metric-lbl">测算净利润 ($/t)</div>
+                <div class="calc-metric-val num" id="calcNetMargin">--</div>
+                <div class="calc-metric-sub" id="calcMarginPct">利润率 --</div>
+              </div>
+              <div class="calc-metric">
+                <div class="calc-metric-lbl">完全成本 ($/t)</div>
+                <div class="calc-metric-val num" id="calcTotalCost">--</div>
+                <div class="calc-metric-sub" id="calcFeedCostSub">原料成本 --</div>
+              </div>
+              <div class="calc-metric">
+                <div class="calc-metric-lbl">盈亏平衡原料价 ($/t)</div>
+                <div class="calc-metric-val num" id="calcBreakevenFeed">--</div>
+                <div class="calc-metric-sub" id="calcBreakevenSub">安全边际 --</div>
+              </div>
+            </div>
+
+            <div class="calc-grid">
+              <div class="calc-field">
+                <label><span>成品售价 ($/t)</span><span id="lblProdHint" style="color:#94a3b8;">--</span></label>
+                <input type="number" id="cProdPrice" step="1" value="1671" />
+              </div>
+              <div class="calc-field">
+                <label><span>原料价格 ($/t)</span><span id="lblFeedHint" style="color:#94a3b8;">--</span></label>
+                <input type="number" id="cFeedPrice" step="1" value="1372" />
+              </div>
+              <div class="calc-field">
+                <label><span>原料单耗 (吨原料/吨成品)</span><span style="color:#94a3b8;">FAME≈1.02~1.05 / HVO≈1.18</span></label>
+                <input type="number" id="cYield" step="0.01" value="1.02" />
+              </div>
+              <div class="calc-field">
+                <label><span>加工费+甲醇/氢气 ($/t)</span><span style="color:#94a3b8;">含能耗/辅料</span></label>
+                <input type="number" id="cProcFee" step="5" value="110" />
+              </div>
+              <div class="calc-field">
+                <label><span>海运费+港杂 ($/t)</span><span style="color:#94a3b8;">本土生产填 0</span></label>
+                <input type="number" id="cFreight" step="5" value="0" />
+              </div>
+              <div class="calc-field">
+                <label><span>反倾销税/关税 (%)</span><span style="color:#94a3b8;">如欧盟对中国生柴 ADD</span></label>
+                <input type="number" id="cTariffPct" step="0.5" value="0" />
+              </div>
+              <div class="calc-field">
+                <label><span>副产品甘油/石脑油抵扣 ($/t)</span><span style="color:#94a3b8;">正向收入填正数</span></label>
+                <input type="number" id="cByproduct" step="5" value="0" />
+              </div>
+              <div class="calc-field">
+                <label><span>政策补贴/退税/积分 ($/t)</span><span style="color:#94a3b8;">如45Z/RIN/LCFS</span></label>
+                <input type="number" id="cSubsidy" step="5" value="0" />
+              </div>
+            </div>
+            <div class="formula-note" id="calcFormulaNote">公式：净利润 = 成品售价×(1 − 关税%) + 副产品 + 政策补贴 − (原料价 × 单耗 + 加工费 + 海运费)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Full Margins & Key Spreads Summary Table -->
+      <div class="card">
+        <div class="card-header">
+          <div><span class="card-title">全球核心加工利润与关键价差总览表</span><span class="card-sub">点击任意行弹出完整历史走势</span></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>区域</th>
+                <th>指标名称</th>
+                <th>口径/公式</th>
+                <th class="c">单位</th>
+                <th class="r">最新值</th>
+                <th class="r">日变动</th>
+                <th class="r">折算 $/t</th>
+                <th class="r">近30日均值</th>
+                <th class="r">2026区间(低~高)</th>
+                <th class="c">2026分位</th>
+              </tr>
+            </thead>
+            <tbody id="allMarginsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 8: DATA EXPLORER & DAILY NEWS ==================== -->
+    <section class="tab-panel" id="tab-explorer">
+      <div class="card">
+        <div class="card-header">
+          <div><span class="card-title">Argus 2026 全量日频报价与指标数据库检索</span><span class="card-sub" id="quoteTotalLabel">共 -- 条</span></div>
+          <button class="btn-outline" id="btnExportCsv">⬇ 导出筛选结果 CSV</button>
+        </div>
+        <div class="filter-bar" style="border:none;border-bottom:1px solid #e2e8f0;border-radius:0;margin:0;box-shadow:none;">
+          <div class="filter-item"><label>区域</label>
+            <select id="qRegion">
+              <option value="ALL">全部五大区域</option>
+              <option value="EU">欧洲 (EU)</option>
+              <option value="US">美国 (US)</option>
+              <option value="LATAM">巴西与阿根廷 (LATAM)</option>
+              <option value="CN">中国 (CN)</option>
+              <option value="SEA">东南亚 (SEA)</option>
+              <option value="GLOBAL">跨区套利 (GLOBAL)</option>
+            </select>
+          </div>
+          <div class="filter-item"><label>品类</label>
+            <select id="qCategory">
+              <option value="ALL">全部品类</option>
+              <option value="biodiesel">生物柴油 (FAME/B100/SME)</option>
+              <option value="hvo_rd">加氢植物油 (HVO/RD)</option>
+              <option value="saf">生物航煤 (SAF)</option>
+              <option value="feedstock">核心原料 (UCO/菜油/豆油/POME)</option>
+              <option value="margin">加工利润</option>
+              <option value="spread">价差与套利</option>
+              <option value="credit">合规碳票 (RIN/LCFS/GHG)</option>
+              <option value="marine">船用生柴 (B24/B30)</option>
+              <option value="energy">基准能源与汇率</option>
+            </select>
+          </div>
+          <div class="filter-item"><label>关键词</label><input type="text" id="qKeyword" placeholder="如：RME、RIN、POME、巴西、SAF..." style="width:185px;" /></div>
+          <div class="filter-item"><label>起止日</label><input type="date" id="qFrom" /><span>~</span><input type="date" id="qTo" /></div>
+          <button class="btn-primary" id="btnSearchQuotes">查询</button>
+        </div>
+        <div class="table-wrap" style="max-height:400px;">
+          <table>
+            <thead>
+              <tr>
+                <th>日期</th>
+                <th>区域</th>
+                <th>指标名称</th>
+                <th class="r">买价 Bid</th>
+                <th class="r">卖价 Ask</th>
+                <th class="r">中间价 Mid</th>
+                <th class="r">日变动</th>
+                <th class="c">单位</th>
+                <th class="r">折算 $/t</th>
+                <th>来源</th>
+              </tr>
+            </thead>
+            <tbody id="quoteTableBody"></tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <span id="quotePagerInfo">--</span>
+          <div class="pager-btns">
+            <button class="btn-outline" id="btnPrevPage">上一页</button>
+            <span id="quotePageNum">1 / 1</span>
+            <button class="btn-outline" id="btnNextPage">下一页</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Daily News & Highlights -->
+      <div class="card">
+        <div class="card-header">
+          <div><span class="card-title">Argus 三刊每日市场要点与高频要闻</span><span class="card-sub" id="newsTotalLabel">共 -- 条</span></div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <select id="nRegion">
+              <option value="ALL">全部报告</option>
+              <option value="CN">中国生物燃料日报 (中文)</option>
+              <option value="EU">Argus Biofuels (欧/亚)</option>
+              <option value="US">Argus Americas (美/拉美)</option>
+            </select>
+            <input type="text" id="nKeyword" placeholder="检索关键词：反倾销、45Z、RIN、MPOB、SAF..." style="width:280px;" />
+            <button class="btn-primary" id="btnSearchNews">筛选</button>
+          </div>
+        </div>
+        <div class="news-list" id="newsList" style="max-height:460px;overflow-y:auto;"></div>
+      </div>
+    </section>
+    </div><!-- /#module-price -->
+
+    <!-- ==================== MODULE 2: SUPPLY/DEMAND & GLOBAL TRADE FLOW ==================== -->
+    <div class="module-section" id="module-sd">
+      <!-- 5 S&D KPI Cards (Argus 2026 Priority + feicui Cross-Check) -->
+      <section class="kpi-grid">
+        <div class="kpi-card kpi-eu kpi-clickable" data-sd-kpi="eu_hvo" title="点击查看欧洲 HVO 进口与价格走势">
+          <div class="kpi-top"><span class="kpi-label">🇪🇺 欧盟 HVO 总需求</span><span class="kpi-date">2026E · Argus Analytics</span></div>
+          <div class="kpi-val-row"><span class="kpi-val num pos">7.00</span><span class="kpi-unit">百万吨 (9.4bn L)</span><span class="kpi-click-hint">📈 走势</span></div>
+          <div class="kpi-sub"><span class="pos">同比 +32% (25年5.3Mt)</span><span>德国 0.8→2.1Mt (+163%)</span></div>
+        </div>
+        <div class="kpi-card kpi-cn kpi-clickable" data-sd-kpi="cn_saf" title="点击查看中国月度 SAF / HVO / UCO 出口实测走势">
+          <div class="kpi-top"><span class="kpi-label">✈️ 中国 SAF 出口实测</span><span class="kpi-date">2026前11月 · Argus GTT</span></div>
+          <div class="kpi-val-row"><span class="kpi-val num pos">979.4</span><span class="kpi-unit">千吨 (kt)</span><span class="kpi-click-hint">📈 走势</span></div>
+          <div class="kpi-sub"><span>11月抢关 146.8kt (+381%)</span><span>欧盟第一SAF来源·配额170万t</span></div>
+        </div>
+        <div class="kpi-card kpi-sea kpi-clickable" data-sd-kpi="eu_uco" title="点击查看欧盟-27 域外月度 UCO 进口走势">
+          <div class="kpi-top"><span class="kpi-label">🇪🇺 欧盟-27 废油/UCO进口</span><span class="kpi-date">2026前10月 · Eurostat/GTT</span></div>
+          <div class="kpi-val-row"><span class="kpi-val num">245.0</span><span class="kpi-unit">万吨 (+18%)</span><span class="kpi-click-hint">📈 走势</span></div>
+          <div class="kpi-sub"><span>目的国：荷兰占 60.6%</span><span>来源国：中国占 37.6%</span></div>
+        </div>
+        <div class="kpi-card kpi-us kpi-clickable" data-sd-kpi="us_bio" title="点击查看美国 RD 加工利润与 D4 RIN 走势">
+          <div class="kpi-top"><span class="kpi-label">🇺🇸 美国 RD+BD+SAF 产需</span><span class="kpi-date">EIA 12月STEO · Argus</span></div>
+          <div class="kpi-val-row"><span class="kpi-val num">365→425</span><span class="kpi-unit">kb/d (26→27E)</span><span class="kpi-click-hint">📈 走势</span></div>
+          <div class="kpi-sub"><span>9月投料 123.7mn lb/d</span><span class="pos">10月EPA生柴产118.6kb/d新高</span></div>
+        </div>
+        <div class="kpi-card kpi-latam kpi-clickable" data-sd-kpi="id_b50" title="点击查看印尼月度生柴消费与 BMD/POGO 走势">
+          <div class="kpi-top"><span class="kpi-label">🇮🇩 印尼 B50 配额 / 执行</span><span class="kpi-date">截至11-10 · Argus ESDM</span></div>
+          <div class="kpi-val-row"><span class="kpi-val num pos">16.7 / 13.8</span><span class="kpi-unit">mn kl (82.6%)</span><span class="kpi-click-hint">📈 走势</span></div>
+          <div class="kpi-sub"><span>PSO 8.2 + Non-PSO 8.5</span><span>装机21.5·GAPKI 10月134万t</span></div>
+        </div>
+      </section>
+
+      <!-- S&D Sub-Navigation Tabs -->
+      <nav class="tabs-bar">
+        <div class="tabs" id="sdTabs">
+          <button class="tab-btn active" data-sdtab="map">1. 全球贸易流地图与欧洲贸易流 (含SAF)</button>
+          <button class="tab-btn" data-sdtab="us_tradeflow">2. 美国贸易流与全量台账 (US Tradeflow)</button>
+          <button class="tab-btn" data-sdtab="annual">3. 主要国家年度供需平衡 (Argus优先)</button>
+          <button class="tab-btn" data-sdtab="monthly">4. 主要国家生柴月度需求</button>
+          <button class="tab-btn" data-sdtab="policy">5. 政策壁垒与市场消息</button>
+        </div>
+        <div class="benchmark-hint">数据优先级：Argus 2026日报评估（Analytics / Kpler / GTT / EIA / EPA / ESDM / ANP）优先，内部多源整理（Eurostat Comext DS-045409 / 翡翠AI MCP US Census / U.S. EIA Form 819 &amp; PSM / Taxud / USDA / MPOB / GAPKI）月度实证补齐</div>
+      </nav>
+
+      <!-- ==================== SD TAB 1: INTERACTIVE WORLD TRADE FLOW MAP ==================== -->
+      <section class="sd-tab-panel active" id="sdtab-map">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="card-title">全球生物柴油、SAF 航煤与核心原料海运贸易流全景地图</span>
+              <span class="card-sub">动态箭头粗细代表贸易量 (千吨 kt) · 独立纳入中国/新加坡/泰国 SAF 出口流 · 点击国家或航线筛选</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div class="seg-switch" id="mapFlowGroupSwitch">
+                <button class="seg-btn active" data-fg="ALL">全部全景</button>
+                <button class="seg-btn" data-fg="SAF">✈️ SAF 航煤</button>
+                <button class="seg-btn" data-fg="HVO">HVO 加氢柴油</button>
+                <button class="seg-btn" data-fg="FAME">FAME 生物柴油</button>
+                <button class="seg-btn" data-fg="UCO_WASTE">UCO / POME / 牛油</button>
+                <button class="seg-btn" data-fg="VEGOIL">植物油 / 油籽</button>
+              </div>
+              <button class="btn-outline" id="btnResetMapFilter" style="display:none;padding:3px 10px;font-size:11.5px;">✕ 清除国家筛选</button>
+            </div>
+          </div>
+          <div class="sd-legend-bar">
+            <span><i class="sd-legend-dot" style="background:#7c3aed;"></i>SAF 可持续航煤（含中国832.6kt/新加坡270kt/泰国92kt）</span>
+            <span><i class="sd-legend-dot" style="background:#dc2626;"></i>HVO 加氢柴油</span>
+            <span><i class="sd-legend-dot" style="background:#2563eb;"></i>FAME 生物柴油</span>
+            <span><i class="sd-legend-dot" style="background:#d97706;"></i>UCO / POME / 牛油废油脂</span>
+            <span><i class="sd-legend-dot" style="background:#0d9488;"></i>菜籽/豆油原料</span>
+            <span style="margin-left:auto;color:#64748b;" id="mapFilterStatus">当前显示：全球 36 条核心双边贸易航线（支持滚轮缩放与拖拽）</span>
+          </div>
+          <div class="card-body" style="padding:8px 10px;">
+            <div id="chartWorldMap" class="map-box"></div>
+          </div>
+        </div>
+
+        <!-- ==================== RECONSTRUCTED EUROPEAN TRADEFLOW INSTITUTIONAL DESK ==================== -->
+        <div class="ustf-hero" style="margin-top:12px;">
+          <div class="ustf-hero-top">
+            <div style="flex:1;min-width:280px;">
+              <div class="ustf-hero-title">🇪🇺 欧洲生物燃料与废油脂贸易流全景分析台 (Eurostat Comext DS-045409 × Argus 2026 实证)</div>
+              <div class="ustf-hero-sub">统一采用 <b>Eurostat Comext DS-045409 EU27 域外净进口</b>官方 14 年作物年度 (10月–9月) 与月度量价序列（截至 2026-10，已剔除成员国域内重复互贸）+ <b>Argus 2026 Analytics / Kpler / GTT</b> 实时船流与政策研判 · <b>口径提示</b>：① HVO (`27101942`) 自 2025-01 起独立编码；② FAME (`38260010`) 含部分油化用途</div>
+              <div class="ustf-hero-badges" style="margin-top:7px;">
+                <span class="ustf-src-pill">Eurostat EU27 域外净进口截至 2026-10</span>
+                <span class="ustf-src-pill">Argus Kpler/GTT 截至 2026-12</span>
+              </div>
+            </div>
+            <div class="ustf-hero-actions">
+              <a class="ustf-btn-export-primary" href="./exports/EU_Biofuels_Tradeflow_2012_2026.xlsx" download="EU_Biofuels_Tradeflow_2012_2026.xlsx" style="text-decoration:none;">📥 导出欧洲贸易流 Excel (.xlsx)</a>
+            </div>
+          </div>
+          <div class="eutf-kpi-strip" id="euTfKpiStrip"></div>
+        </div>
+
+        <!-- EU INTEGRATED PANEL 1+2: Extra-EU27 Unified Crop-Year 3-Col + Continuous Vol/Price Dual-Axis + 6Y Annual Summary -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="card-title">🇪🇺 欧盟 EU27 域外净进口全景 · 作物年度 (10月–9月) 季节性、连续量价与六年汇总</span>
+              <span class="card-sub" id="euCySub">统一 EU27 域外净进口口径（Eurostat DS-045409 自动滚动更新）· 切换上方品种同步联动上排作物年度三图与下排连续量价双轴</span>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <div class="seg-switch" id="euCyCommSwitch">
+                <button class="seg-btn active" data-ec="fame">FAME 生物柴油</button>
+                <button class="seg-btn" data-ec="uco">UCO 废食用油</button>
+                <button class="seg-btn" data-ec="hvo">HVO 加氢柴油</button>
+                <button class="seg-btn" data-ec="animal">动物油脂</button>
+                <button class="seg-btn" data-ec="eth">燃料乙醇</button>
+                <button class="seg-btn" data-ec="bd_oth">其他生柴(38260090)</button>
+              </div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="eutf-cy-grid">
+              <div class="eutf-cy-box">
+                <div class="eutf-cy-head"><span id="euCyT1">当月域外进口量（万吨）</span><span class="eutf-cy-tag" id="euCyTag1">--</span></div>
+                <div id="chartEuCyMonthly" style="width:100%;height:265px;"></div>
+              </div>
+              <div class="eutf-cy-box">
+                <div class="eutf-cy-head"><span id="euCyT2">作物年度累计（10月起，万吨）</span><span class="eutf-cy-tag" id="euCyTag2">--</span></div>
+                <div id="chartEuCyCum" style="width:100%;height:265px;"></div>
+              </div>
+              <div class="eutf-cy-box">
+                <div class="eutf-cy-head"><span id="euCyT3">14年作物年度累计与同比</span><span class="eutf-cy-tag" id="euCyTag3">--</span></div>
+                <div id="chartEuCyYoy" style="width:100%;height:265px;"></div>
+              </div>
+            </div>
+
+            <div class="grid-2" style="margin-top:14px;padding-top:14px;border-top:1px solid #e2e8f0;">
+              <div class="eutf-cy-box" style="padding:10px 12px;">
+                <div class="eutf-cy-head" style="margin-bottom:4px;">
+                  <span id="euVolPxTitle">FAME 域外月度进口「量价齐升」双轴验证 (2020–2026-10)</span>
+                  <span class="eutf-cy-tag" id="euVolPxTag">柱：kt · 线：CIF €/t</span>
+                </div>
+                <div id="chartEuVolPrice" style="width:100%;height:320px;"></div>
+              </div>
+
+              <div class="eutf-cy-box" style="padding:10px 12px;">
+                <div class="eutf-cy-head" style="margin-bottom:6px;">
+                  <span>Eurostat DS-045409 欧盟域外六年日历年全景汇总 (2020–2026 前10月)</span>
+                  <span class="eutf-cy-tag">kt / M€ / €/t</span>
+                </div>
+                <div class="table-wrap" style="max-height:320px;">
+                  <table class="ustf-pro-table">
+                    <thead>
+                      <tr>
+                        <th class="c">年份</th>
+                        <th class="r">HVO (kt / M€)</th>
+                        <th class="r">HVO均价</th>
+                        <th class="r">UCO (kt / M€)</th>
+                        <th class="r">FAME (kt / M€)</th>
+                        <th class="r">动物油 (kt)</th>
+                        <th class="r">乙醇 (kt)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="euAnnualSummaryBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- EU PANEL 3: Origin Country Realignment (2026 9M vs 2025 FY + Argus EU UCO Destination Spotlight) -->
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <span class="card-title" id="euOrigStackTitle">欧盟 HVO 分来源国月度进口演变 (2025–2026-10)</span>
+                <span class="card-sub" id="euOrigStackSub">Eurostat DS-045409 域外分国别月度实绩 (kt) · 直观追踪新/中/加/美/马份额切换</span>
+              </div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                <div class="seg-switch" id="euOrigProdSwitch">
+                  <button class="seg-btn active" data-op="hvo">HVO</button>
+                  <button class="seg-btn" data-op="uco">UCO</button>
+                  <button class="seg-btn" data-op="fame">FAME</button>
+                  <button class="seg-btn" data-op="animal">动物油</button>
+                  <button class="seg-btn" data-op="argus_uco">Argus UCO目的国</button>
+                </div>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="chartEuOrigins" style="width:100%;height:355px;"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <span class="card-title" id="euOrigTableTitle">分品种原产国 Top 12 量化排名 (2026 前10月 vs 2025 全年)</span>
+                <span class="card-sub">数量 kt · 份额占比 · 进口额 M€ · 折算均价 €/t</span>
+              </div>
+              <div class="seg-switch" id="euOrigPeriodSwitch">
+                <button class="seg-btn active" data-eper="y2026_9m">🔥 2026 前10月</button>
+                <button class="seg-btn" data-eper="y2025_fy">📊 2025 全年</button>
+              </div>
+            </div>
+            <div class="table-wrap" style="max-height:380px;">
+              <table class="ustf-pro-table">
+                <thead>
+                  <tr>
+                    <th class="c" style="width:42px;">#</th>
+                    <th>原产国 / 地区</th>
+                    <th class="r">进口量 (kt)</th>
+                    <th style="width:118px;">份额占比</th>
+                    <th class="r">进口额 (M€)</th>
+                    <th class="r">均价 (€/t)</th>
+                  </tr>
+                </thead>
+                <tbody id="euOrigRankBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- EU PANEL 3B: Europe SAF Imports Comprehensive Summary (Argus GTT/Kpler + EU Customs Empirical) -->
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <span class="card-title" id="euSafChartTitle">✈️ 欧洲 SAF 可持续航煤进口全景汇总 (Argus GTT / Kpler 实证)</span>
+                <span class="card-sub" id="euSafChartSub">Eurostat 常规编码未独立拆分 SAF，采用 Argus Kpler (2026 YTD 1.10Mt vs 2025 0.90Mt) + 中国专属 HS 27101913 月度实测</span>
+              </div>
+              <div class="seg-switch" id="euSafViewSwitch">
+                <button class="seg-btn active" data-sv="monthly">中国→欧洲月度 (1–10月)</button>
+                <button class="seg-btn" data-sv="origin">来源国与需求对标</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="chartEuSafImports" style="width:100%;height:335px;"></div>
+              <div class="ustf-feed-strip" id="euSafKpiStrip" style="margin-top:8px;"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <span class="card-title">✈️ 欧洲 SAF 进口来源国与接收目的国结构总表 (2025–2026)</span>
+                <span class="card-sub">中/新/泰三大外部来源 + 比/荷/西/英/法接卸占比 + 欧盟 C/2026/6262 反倾销进度</span>
+              </div>
+            </div>
+            <div class="table-wrap" style="max-height:385px;">
+              <table class="ustf-pro-table">
+                <thead>
+                  <tr>
+                    <th style="width:74px;">维度</th>
+                    <th>来源 / 接卸国</th>
+                    <th style="width:92px;">统计期</th>
+                    <th class="r" style="width:82px;">实测量 (kt)</th>
+                    <th class="r" style="width:68px;">占比</th>
+                    <th>核心驱动与反倾销变量</th>
+                    <th style="width:110px;">来源</th>
+                  </tr>
+                </thead>
+                <tbody id="euSafSummaryBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- EU PANEL 4: Market Structure, Three-Pole Realignment & Policy Risk Cards (Argus 2026 + feicui eu-biodiesel-uco) -->
+        <div class="eutf-poles-grid">
+          <div class="eutf-pole-card pole-policy">
+            <div class="eutf-pole-head">
+              <span class="badge badge-eu">制度拐点 · 量价齐升底层驱动</span>
+              <span class="eutf-pole-stat">HVO 均价 +45.7%</span>
+            </div>
+            <div class="eutf-pole-title">德/荷取消「双倍计数」→ 物理掺混硬缺口显性化</div>
+            <div class="eutf-pole-body">2026 年初德/荷取消先进生柴双倍计数，合规考核锚定<b>纯物理掺混量与 GHG 减排</b>。Argus Analytics 评估 2026 欧盟 HVO 需求跃升 <b>+32% 至 7.0Mt</b>（德国 0.8→2.1Mt）；Eurostat 实测 2026 前 9 月 HVO 进口 <b>277.6 万吨</b>（提前 3 月超 2025 全年 251.2 万吨），均价由 1,410 飙至 <b>2,055 €/t</b>，POME-HVO 较 UCO-HVO 溢价 +$350~430/t。</div>
+          </div>
+
+          <div class="eutf-pole-card pole-asia">
+            <div class="eutf-pole-head">
+              <span class="badge badge-cn">三极博弈 · 新加坡 &amp; 中国双引擎</span>
+              <span class="eutf-pole-stat">中+新占欧HVO 69%</span>
+            </div>
+            <div class="eutf-pole-title">新加坡稳居第一 + 中国借 SAF/UCO 双轨突围，11-27 迎反倾销重估</div>
+            <div class="eutf-pole-body">2026 前 9 月 Eurostat 实测：<b>新加坡 HVO 1,051.7kt</b>（第一），<b>中国 HVO/SAF 飙至 856.5kt</b>（超 2025 全年 +50.6%，Argus GTT 测前 10 月纯 SAF 832.6kt）且 <b>中国 UCO 849.3kt</b>（占 37.5% 第一）。<b>重大变量</b>：11-27 欧盟对<b>中/新同步发起 SAF 反倾销立案 (C/2026/6262)</b>（以泰国成本比价），叠加德国 2027 剔除中国生柴及 POME 资格与 UDB 穿透审计，近月抢出口与中期溢价分层并存。</div>
+          </div>
+
+          <div class="eutf-pole-card pole-atl">
+            <div class="eutf-pole-head">
+              <span class="badge badge-us">跨大西洋逆流 · 45Z 虹吸 &amp; 补位</span>
+              <span class="eutf-pole-stat">欧→美 BD 冲百kt</span>
+            </div>
+            <div class="eutf-pole-title">美国退出欧洲 HVO、反抽欧盟 BD；韩/印/阿/加快速填补缺口</div>
+            <div class="eutf-pole-body">美国 45Z 与高 D4 RIN 导致美湾 HVO 输欧扣除 RIN 机会成本后整船倒挂约 $2,932 万，2026Q3 对欧 HVO 暴跌 98%；反向套利打开致 <b>11 月欧盟向美出口 BD 冲至 70–100kt</b>（2017 年来新高），抽紧欧洲现货。FAME 端 2026 前 9 月 <b>韩国 (236.4kt)</b> 登顶第一、<b>印度 (175.9kt)</b> 跃居第三、<b>阿根廷 (165.6kt)</b> 9–11 月再迎百 kt 级发运；HVO 端 <b>加拿大 (275.8kt)</b> 与 <b>马来 (194.0kt)</b> 加速放量。</div>
+          </div>
+        </div>
+
+        <!-- EU PANEL 5: Argus Kpler Real-Time Tracker + Interactive Global Bilateral Trade Flow Matrix (Linked to World Map) -->
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <span class="card-title">🇪🇺 Argus 欧洲实时船流与需求评估台账 (Kpler / GTT / Analytics)</span>
+                <span class="card-sub">追踪 2026-10/11/12 最新月度边际异动（领先海关 1–2 个月）</span>
+              </div>
+            </div>
+            <div class="table-wrap" style="max-height:420px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>维度</th>
+                    <th>核心通道 / 指标</th>
+                    <th>统计期</th>
+                    <th class="r">Argus 评估量</th>
+                    <th>同比 / 地位</th>
+                    <th>核心驱动与政策变量</th>
+                    <th>出处</th>
+                  </tr>
+                </thead>
+                <tbody id="argusEuKplerBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div><span class="card-title">全球核心双边贸易流明细矩阵 (与上方地图双向联动)</span><span class="card-sub" id="flowTableCount">共 36 条航线 · 点击行高亮地图</span></div>
+            </div>
+            <div class="table-wrap" style="max-height:420px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>品类</th>
+                    <th>起运地 → 目的地</th>
+                    <th class="r">贸易量(kt)</th>
+                    <th class="r">份额%</th>
+                    <th>2026 Argus 边际演变与政策研判</th>
+                    <th>来源</th>
+                  </tr>
+                </thead>
+                <tbody id="tradeFlowTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SD TAB 2: ANNUAL SUPPLY & DEMAND BALANCES ==================== -->
+      <section class="sd-tab-panel" id="sdtab-annual">
+        <!-- NEW: Argus 5-Region S&D Priority Summary Table -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="card-title">Argus 欧 / 美 / 印尼 / 巴西 / 中国 五大核心区 2026–2027 供需评估总览（优先口径）</span>
+              <span class="card-sub">提取自 D:\agus 699份日报内置 Argus Analytics / EIA STEO / EPA / ESDM / ANP / GTT 评估（注：长周期完整平衡表库 Argus Biofuels Outlook 需单独订阅，下方辅以 USDA/Eurostat 补齐）</span>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>核心区域</th>
+                  <th>Argus 引用机构</th>
+                  <th>核心评估维度</th>
+                  <th>2025 实绩基准</th>
+                  <th>2026 最新评估</th>
+                  <th>2027 展望与瓶颈</th>
+                  <th>核心研判要点</th>
+                </tr>
+              </thead>
+              <tbody id="argusRegionalSdBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- MOVED: 2026 Major Countries & Regions Diesel Demand Cumulative YoY Anchor -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="card-title">⛽ 2026 年五大主要国家/地区柴油需求累计同比与边际对比（生柴年度基池锚）</span>
+              <span class="card-sub">累计同比 %（主柱）vs 最新当月同比 %（细柱）· 虚线：OECD 整体累计 -1.6% · 揭示「印美扩张 vs 欧亚深跌」宏观分化</span>
+            </div>
+            <div class="seg-switch" id="diesel2026ModeSwitch">
+              <button class="seg-btn active" data-dm="top5">五大核心国/区</button>
+              <button class="seg-btn" data-dm="all">完整 8 口径全景</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="chartDiesel2026Yoy" class="chart-box-sm"></div>
+            <div class="formula-note" style="margin-top:8px;">
+              <b>核心研判（柴油基池 → 生柴需求传导）：</b>2026 年全球主要经济体柴油需求呈显著<b>「美印扩张、欧亚承压」</b>撕裂格局——<b>印度 (+5.7%，10月+12.0%)</b> 与 <b>OECD 美洲 (+2.1%，9月+3.9%)</b> 为唯二正增长极，叠加美国高 RVO 推动跨大西洋套利持续虹吸欧洲生柴；反观 <b>OECD 欧洲 (-4.3%，道路柴油 -2.7%)</b>、<b>日韩 (-4.7%，当月 -8.6%)</b> 与 <b>法意葡 (-6.6%，10月 -13.8%)</b> 实体柴油基池深度收缩，意味着欧洲 2026 年 HVO 需求逆势大增 (+32% 至 7.0Mt) 完全由 <b>RED III 取消双倍计算与减排刚性</b>驱动，同时日韩内需偏弱进一步倒逼韩国过剩生柴加速涌向欧洲。
+            </div>
+          </div>
+        </div>
+
+        <!-- NEW: Argus US EIA Dec STEO + Indonesia ESDM B50 Charts -->
+        <div class="grid-2-eq">
+          <div class="card">
+            <div class="card-header">
+              <div><span class="card-title">🇺🇸 美国 EIA 12月最新 STEO 供需预测 (2026E vs 2027E)</span><span class="card-sub">千桶/日 (kb/d) · Argus Americas Biofuels 2026-12-09 追踪</span></div>
+            </div>
+            <div class="card-body"><div id="chartArgusUsSteo" class="chart-box"></div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div><span class="card-title">🇮🇩 印尼 ESDM B40→B50 配额演进与 2026 执行进度</span><span class="card-sub">百万千升 (mn kl) · PSO 补贴 vs Non-PSO 市场化 · 截至 2026-11-10 (82.6%)</span></div>
+            </div>
+            <div class="card-body"><div id="chartArgusIndoB50" class="chart-box"></div></div>
+          </div>
+        </div>
+
+        <!-- MOVED: Brazil Annual Biodiesel Demand & Soybean Oil Feedstock Share (2019-2027E) -->
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">🇧🇷 巴西生物柴油年度需求变化与豆油原料占比 (2019–2027E)</span><span class="card-sub">十亿升 (bn L) · 左轴：总需求与豆油投料 · 右轴：豆油占原料比例 % (Argus ANP / USDA FAS)</span></div>
+          </div>
+          <div class="card-body"><div id="chartBrazilAnnual" class="chart-box-sm"></div></div>
+        </div>
+
+        <div class="grid-2-eq">
+          <div class="card">
+            <div class="card-header">
+              <div><span class="card-title">2026 全球 Top 12 生柴消费国对比</span><span class="card-sub">百万吨 (Mt) · 生柴消费量 vs 原料消耗量 (USDA/内部多源整理跨区补齐)</span></div>
+            </div>
+            <div class="card-body"><div id="chartGlobalTop12" class="chart-box"></div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div><span class="card-title">六大核心国植物油生柴工业消费演变 (2023–2026/27)</span><span class="card-sub">千吨 (1000 MT) · USDA PSD 内部多源整理口径</span></div>
+            </div>
+            <div class="card-body"><div id="chartUsdaIndustrial" class="chart-box"></div></div>
+          </div>
+        </div>
+
+        <div class="grid-2-eq">
+          <div class="card">
+            <div class="card-header">
+              <div><span class="card-title">欧盟 RED III 生柴原料投料年度平衡表 (2021–2030E)</span><span class="card-sub">万吨 · 传统植物油退坡 vs UCO/POME/先进残渣扩张</span></div>
+            </div>
+            <div class="card-body"><div id="chartEuRed3" class="chart-box"></div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div><span class="card-title">欧盟生柴与废油 6 年进口全景 (2020–2026前10月)</span><span class="card-sub">千吨 (kt) · Eurostat Comext DS-045409 官方口径</span></div>
+            </div>
+            <div class="card-body"><div id="chartEurostatAnnual" class="chart-box"></div></div>
+          </div>
+        </div>
+
+        <!-- Global Top 12 & USDA PSD Detailed Tables -->
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">2026 全球主要国家生物柴油消费、政策掺混与原料结构总表</span><span class="card-sub">来源：USDA FAS 2026 / EIA / 各国能源部 / 内部多源整理</span></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="c">排名</th>
+                  <th>国家 / 地区</th>
+                  <th>2026 强制掺混政策</th>
+                  <th class="r">生柴消费(Mt)</th>
+                  <th class="r">原料耗量(Mt)</th>
+                  <th>核心原料结构</th>
+                  <th>全球贸易定位</th>
+                </tr>
+              </thead>
+              <tbody id="top12TableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">USDA PSD 2026/27 核心国家植物油供需与生柴工业消费平衡表</span><span class="card-sub">单位：千吨 (1000 MT) · 内部多源整理实时接口</span></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>国家</th>
+                  <th>油种</th>
+                  <th class="r">总产量</th>
+                  <th class="r">进口</th>
+                  <th class="r">出口</th>
+                  <th class="r">国内总消费</th>
+                  <th class="r">生柴/工业消费</th>
+                  <th class="r">生柴占产量%</th>
+                  <th class="r">食用消费</th>
+                  <th class="r">期末库存</th>
+                </tr>
+              </thead>
+              <tbody id="usdaBalanceTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 2027 GLOBAL BIODIESEL POLICY SCENARIO & FEEDSTOCK SENSITIVITY MATRIX -->
+        <div class="card" id="sc27Card">
+          <div class="card-header">
+            <div>
+              <span class="card-title">🎯 2027 全球生柴政策情景与三大油脂（棕/豆/菜/废油）净增耗量敏感性测算</span>
+              <span class="card-sub" id="sc27Sub">2027 vs 2026 边际原料耗量增量 (万吨) · 综合印尼 B50 全年化 × 美国 RVO 92亿 × 巴西 B16 × 阿根廷 B10 × 泰国 B7 × 欧韩提标</span>
+            </div>
+            <div class="seg-switch" id="sc27Switch">
+              <button class="seg-btn" data-sc="bear" type="button">保守情景 (政策打折)</button>
+              <button class="seg-btn active" data-sc="base" type="button">基准情景 (推荐)</button>
+              <button class="seg-btn" data-sc="bull" type="button">强政策情景 (满额落地)</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="grid-2-eq">
+              <div>
+                <div id="chartSc27Feedstock" class="chart-box" style="height:310px;"></div>
+                <div class="ustf-feed-strip" id="sc27Strip" style="margin-top:8px;"></div>
+              </div>
+              <div class="table-wrap">
+                <table class="ustf-pro-table">
+                  <thead>
+                    <tr>
+                      <th>政策催化国别</th>
+                      <th>2027 核心政策变量</th>
+                      <th class="r">棕榈油</th>
+                      <th class="r">豆油</th>
+                      <th class="r">菜籽油</th>
+                      <th class="r">废油/动物油</th>
+                      <th class="r">净增合计</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sc27TableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SD TAB 4: MAJOR COUNTRIES MONTHLY BIODIESEL DEMAND ==================== -->
+      <section class="sd-tab-panel" id="sdtab-monthly">
+        <div class="filter-bar" style="justify-content:space-between;flex-wrap:wrap;gap:10px;">
+          <div class="filter-item">
+            <label>国家 / 区域筛选：</label>
+            <div class="seg-switch" id="monthlyCountrySwitch">
+              <button class="seg-btn active" data-mc="ALL">全部五区</button>
+              <button class="seg-btn" data-mc="EU">🇪🇺 欧洲</button>
+              <button class="seg-btn" data-mc="US">🇺🇸 美国</button>
+              <button class="seg-btn" data-mc="ID">🇮🇩 印尼</button>
+              <button class="seg-btn" data-mc="BR">🇧🇷 巴西</button>
+              <button class="seg-btn" data-mc="OTHER">🌏 其他重要国家</button>
+            </div>
+          </div>
+          <span style="font-size:12px;color:#64748b;">实证数据优先级：<b>① Argus 追踪优先 → ② 翡翠AI 数据库其次 → ③ 官方能源/海关实测兜底</b></span>
+        </div>
+
+        <!-- 0. GLOBAL MAJOR COUNTRIES MONTHLY DEMAND PULSE SUMMARY -->
+        <div class="card" id="globalMonthlyPulseCard" style="margin-bottom:12px;border-color:#cbd5e1;">
+          <div class="card-header" style="background:linear-gradient(90deg,#f8fafc 0%,#f0fdfa 100%);">
+            <div>
+              <span class="card-title">🌐 全球主要国家月度生柴需求边际脉冲总览 (美 · 印 · 巴 · 欧 · 阿 · 新)</span>
+              <span class="card-sub">一表速览 2026 全球主力消费国最新单月实绩、累计同比脉冲与核心政策边际驱动</span>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="ustf-pro-table">
+              <thead>
+                <tr>
+                  <th>国家 / 区域</th>
+                  <th>核心统计口径</th>
+                  <th class="c">最新月</th>
+                  <th class="r">最新单月实绩</th>
+                  <th class="r">累计实绩 &amp; 同比脉冲</th>
+                  <th>政策催化与边际信号</th>
+                </tr>
+              </thead>
+              <tbody id="globalMonthlyPulseBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 1. EUROPE MONTHLY DOMESTIC DEMAND: EUROSTAT nrg_cb_oilm (2021-2026) + UK RTFO + SPAIN CORES + GERMANY BAFA -->
+        <div class="mc-section" data-mc-sec="EU">
+          <div class="grid-2-eq">
+            <div class="card">
+              <div class="card-header" style="gap:8px;">
+                <div>
+                  <span class="card-title" id="euCoreDomTitle">🇪🇺 欧盟 EU27 月度生柴消费 · 5年季节性 (Eurostat nrg_cb_oilm)</span>
+                  <span class="card-sub" id="euCoreDomSub">欧盟统计局官方月度石油平衡表 (R5220B 混合生柴 / O46711 道路柴油) · REST API 自动直连入库</span>
+                </div>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                  <div class="seg-switch" id="euCoreSwitch" style="flex-wrap:wrap;">
+                    <button class="seg-btn active" data-ec="eu27" type="button">🇪🇺 EU27</button>
+                    <button class="seg-btn" data-ec="de" type="button">🇩🇪 德国</button>
+                    <button class="seg-btn" data-ec="fr" type="button">🇫🇷 法国</button>
+                    <button class="seg-btn" data-ec="it" type="button">🇮🇹 意大利</button>
+                    <button class="seg-btn" data-ec="es" type="button">🇪🇸 西班牙</button>
+                    <button class="seg-btn" data-ec="pl" type="button">🇵🇱 波兰</button>
+                    <button class="seg-btn" data-ec="nl" type="button">🇳🇱 荷兰</button>
+                    <button class="seg-btn" data-ec="se" type="button">🇸🇪 瑞典</button>
+                    <button class="seg-btn" data-ec="uk_rtfo" type="button">🇬🇧 英国</button>
+                  </div>
+                  <div class="seg-switch" id="euCoreMetricSwitch">
+                    <button class="seg-btn active" data-em="kt" type="button">消费量 kt</button>
+                    <button class="seg-btn" data-em="blend" type="button">掺混率 %</button>
+                  </div>
+                </div>
+              </div>
+              <div class="card-body">
+                <div id="chartEuCoreDomestic" class="chart-box"></div>
+                <div class="ustf-feed-strip" id="euCoreDomStrip" style="margin-top:8px;"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header" style="gap:8px;">
+                <div>
+                  <span class="card-title" id="euMonthlyDemTitle">🇪🇺 欧盟核心 8 国 2026 vs 2025 累计生柴消费与同比增速</span>
+                  <span class="card-sub" id="euMonthlyDemSub">Eurostat nrg_cb_oilm 官方分国别同口径对比 · 可切换西班牙 Cores (含纯HVO) 及德国 BAFA 细分</span>
+                </div>
+                <div class="seg-switch" id="euRightModeSwitch">
+                  <button class="seg-btn active" data-erm="ranking" type="button">🇪🇺 分国别对比</button>
+                  <button class="seg-btn" data-erm="es_cores" type="button">🇪🇸 西班牙Cores</button>
+                  <button class="seg-btn" data-erm="de_bafa" type="button">🇩🇪 德国BAFA</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div id="chartEuMonthlyDemand" class="chart-box"></div>
+                <div class="ustf-feed-strip" id="euMonthlyDemStrip" style="margin-top:8px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. UNITED STATES MONTHLY DEMAND: 4-SUBTAB PARALLEL CHART + TABLE SUITE -->
+        <div class="mc-section" data-mc-sec="US">
+          <div class="card" style="margin-bottom:12px;background:linear-gradient(90deg,#f8fafc 0%,#eff6ff 100%);border-color:#bfdbfe;">
+            <div class="card-header" style="border-bottom:none;padding:10px 14px;">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <span class="card-title" style="font-size:14px;">🇺🇸 美国生物柴油月度消费、RVO/D4 平衡、EIA 原料与 EPA 产能全景</span>
+                <div class="seg-switch" id="usMonthlySubSwitch">
+                  <button class="seg-btn active" data-usm="cons" type="button">① 消费与添加比例</button>
+                  <button class="seg-btn" data-usm="rvo" type="button">② RVO目标与D4平衡表</button>
+                  <button class="seg-btn" data-usm="feed" type="button">③ EIA原料与作物年度</button>
+                  <button class="seg-btn" data-usm="ops" type="button">④ EPA产量·产能·开机率</button>
+                </div>
+              </div>
+              <span style="font-size:11.5px;color:#475569;">图文数据并行 · 默认公制 <b>万吨</b>（顶部一键切换官方 <b>千桶 / 百万加仑</b>）</span>
+            </div>
+          </div>
+
+          <!-- US SUB-TAB 1: MONTHLY CONSUMPTION & BLEND RATIO -->
+          <div class="usm-panel" id="usm-cons">
+            <div class="grid-2-eq">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <span class="card-title" id="usConsVolTitle">🇺🇸 美国 BD+RD 合计月度消费量 · 5年季节性</span>
+                    <span class="card-sub" id="usConsVolSub">EIA PSM 官方月度实测 · 2026红线 vs 2024/2025 &amp; 近5年区间带</span>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                    <div class="seg-switch" id="usConsFuelSwitch">
+                      <button class="seg-btn active" data-cf="bdrd" type="button">BD+RD</button>
+                      <button class="seg-btn" data-cf="bd" type="button">BD生柴</button>
+                      <button class="seg-btn" data-cf="rd" type="button">RD可再生柴</button>
+                      <span style="width:1px;height:14px;background:#cbd5e1;margin:0 2px;align-self:center;"></span>
+                      <button class="seg-btn" data-cf="diesel" type="button">柴油</button>
+                      <button class="seg-btn" data-cf="gasoline" type="button">汽油</button>
+                      <button class="seg-btn" data-cf="ethanol" type="button">乙醇</button>
+                    </div>
+                    <div class="seg-switch" id="usConsUnitSwitch">
+                      <button class="seg-btn active" data-cu="wt" type="button">万吨</button>
+                      <button class="seg-btn" data-cu="kbbl" type="button">千桶</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div id="chartUsConsVol" class="chart-box"></div>
+                  <div class="ustf-feed-strip" id="usConsVolStrip" style="margin-top:8px;"></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <span class="card-title" id="usConsBlendTitle">🇺🇸 BD+RD 添加比例 · 5年季节性 (与左侧品种联动)</span>
+                    <span class="card-sub" id="usConsBlendSub">生物燃料占对应成品油总消费比例 (%) · 直观追踪掺混渗透率</span>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div id="chartUsConsBlend" class="chart-box"></div>
+                  <div class="ustf-feed-strip" id="usConsBlendStrip" style="margin-top:8px;"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <span class="card-title" id="usConsTblTitle">📊 美国 BD+RD 合计 · 2025 vs 2026 月度消费量与添加比例并行明细表</span>
+                  <span class="card-sub" id="usConsTblSub">同步展示当选品种双年实绩、同比增速与添加比例，便于精准核数</span>
+                </div>
+              </div>
+              <div class="table-wrap" style="max-height:none;overflow-y:visible;">
+                <table class="ustf-pro-table">
+                  <thead>
+                    <tr>
+                      <th class="c">月份</th>
+                      <th class="r" id="usConsTh26">2026消费 (万吨)</th>
+                      <th class="r" id="usConsTh25">2025同期 (万吨)</th>
+                      <th class="r">同比变动</th>
+                      <th class="r" id="usConsThAvg">近5年均值</th>
+                      <th class="r">2026添加比例</th>
+                      <th class="r">2025添加比例</th>
+                    </tr>
+                  </thead>
+                  <tbody id="usConsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- US SUB-TAB 2: RVO TARGETS & D4 RIN BALANCE SHEET -->
+          <div class="usm-panel" id="usm-rvo" style="display:none;">
+            <div class="grid-2-eq">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <span class="card-title" id="usD4Title">🇺🇸 美国 EPA EMTS 纯 D4 RINs 月度供需平衡与老币银行轨迹 (2026-01~10)</span>
+                    <span class="card-sub" id="usD4Sub">百万 RIN / 月 · 支持切换 2010–2027 RVO 政策年度总目标柱图</span>
+                  </div>
+                  <div class="seg-switch" id="usD4ModeSwitch">
+                    <button class="seg-btn active" data-d4m="sd" type="button">D4月度供需</button>
+                    <button class="seg-btn" data-d4m="bank" type="button">老币银行轨迹</button>
+                    <button class="seg-btn" data-d4m="rvo_yr" type="button">2010–27 RVO目标</button>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div id="chartUsD4Gap" class="chart-box"></div>
+                  <div class="ustf-feed-strip" id="usD4Strip" style="margin-top:8px;"></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <span class="card-title">📋 2026–2027 EPA RVO 法定年度任务量 (Table I.A.2-1)</span>
+                    <span class="card-sub">单位：十亿 RINs (billion RINs) · 基础义务量 + SRE 小炼厂豁免重分配 = 最终适用义务量</span>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div class="table-wrap">
+                    <table class="ustf-pro-table">
+                      <thead>
+                        <tr>
+                          <th>燃料类别</th>
+                          <th class="r">2026基础</th>
+                          <th class="r">2027基础</th>
+                          <th class="r">2026 SRE</th>
+                          <th class="r">2027 SRE</th>
+                          <th class="r">2026合计</th>
+                          <th class="r">2027合计</th>
+                        </tr>
+                      </thead>
+                      <tbody id="usRvoTableBody"></tbody>
+                    </table>
+                  </div>
+                  <div class="ustf-feed-strip" id="usRvoStrip" style="margin-top:10px;"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <span class="card-title">📋 美国 D4 RINs 月度平衡表 (EPA EMTS, 2024-12 ~ 2026-11)</span>
+                  <span class="card-sub">单位：十亿 RINs · 逐月追踪 2025 结转可用余额与 2026 生成/注销/可用量及总库存变化</span>
+                </div>
+                <div class="seg-switch" id="usD4BalYearSwitch">
+                  <button class="seg-btn active" data-dy="2026" type="button">2026年</button>
+                  <button class="seg-btn" data-dy="2025" type="button">2025年</button>
+                  <button class="seg-btn" data-dy="all" type="button">全部(24月)</button>
+                </div>
+              </div>
+              <div class="table-wrap" style="max-height:330px;">
+                <table class="ustf-pro-table">
+                  <thead>
+                    <tr>
+                      <th class="c">月份</th>
+                      <th class="r">25年生成</th>
+                      <th class="r">25年注销</th>
+                      <th class="r">25年Available</th>
+                      <th class="r">25年总库存</th>
+                      <th class="r">26年生成</th>
+                      <th class="r">26年注销</th>
+                      <th class="r">26年Demo</th>
+                      <th class="r">26年Available</th>
+                      <th class="r">26年总库存</th>
+                    </tr>
+                  </thead>
+                  <tbody id="usD4BalTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- US RIN Carryover Bank & 2027 SRE Dual-Scenario Balance Table (Integrated in S&D) -->
+            <div class="card" style="margin-top:12px;">
+              <div class="card-header">
+                <div>
+                  <span class="card-title">🇺🇸 美国 RIN 结转库 &amp; 2027 SRE 情景平衡表（含 D4/D6 出口注销 + 6 大油脂原料增量倒推）</span>
+                  <span class="card-sub">锚定 2026 结转 RIN 骤降至 8.0 亿加仑、2027 极低安全边际（0.6 / 4.6 亿）与 CBOT 豆油底部 55¢/lb · BOHO 30¢/gal</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="ustf-kpi-strip" id="usRinKpiStrip" style="margin-bottom:12px;"></div>
+                <div class="grid-2" style="align-items:start;">
+                  <div class="table-wrap" style="max-height:460px;">
+                    <table class="ustf-pro-table">
+                      <thead>
+                        <tr>
+                          <th>平衡表项目（体积：亿加仑 / 原料：万吨）</th>
+                          <th class="r">2023</th>
+                          <th class="r">2024</th>
+                          <th class="r">2025</th>
+                          <th class="r">2026E</th>
+                          <th class="r">2027E 基准</th>
+                          <th class="r">2027E SRE重分配</th>
+                          <th class="r">27重分配增量</th>
+                        </tr>
+                      </thead>
+                      <tbody id="usRinBalanceBody"></tbody>
+                    </table>
+                  </div>
+                  <div>
+                    <div id="chartUsRinBank" style="width:100%;height:445px;"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- US SUB-TAB 3: EIA FEEDSTOCKS & CROP-YEAR DRILLDOWN -->
+          <div class="usm-panel" id="usm-feed" style="display:none;">
+            <div class="grid-2-eq">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <span class="card-title" id="usFeedTLTitle">🇺🇸 美国 BD+RD 总原料用量对比 (作物年度 10月–9月)</span>
+                    <span class="card-sub" id="usFeedTLSub">万吨 · EIA Form 819 作物年度季节性（可切回五大原料堆叠总量与占比结构）</span>
+                  </div>
+                  <div class="seg-switch" id="usTfEiaFeedMode">
+                    <button class="seg-btn active" data-fm="cy_tot" type="button">总原料季节性</button>
+                    <button class="seg-btn" data-fm="abs" type="button">五大原料(kt)</button>
+                    <button class="seg-btn" data-fm="pct" type="button">五大原料(%)</button>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div id="chartUsTfEiaFeed" style="width:100%;height:335px;"></div>
+                  <div class="ustf-feed-strip" id="usTfEiaFeedStrip" style="margin-top:8px;"></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <span class="card-title" id="usFeedTRTitle">🇺🇸 美国生柴各原料月度占比连续走势 (2021–2026-09)</span>
+                    <span class="card-sub" id="usFeedTRSub">豆油 / 菜油 / UCO / 牛羊油 / 玉米油 / 鸡鸭油占比 (%) · 支持切换原料大类汇总</span>
+                  </div>
+                  <div class="seg-switch" id="usFeedTRSwitch">
+                    <button class="seg-btn active" data-ftr="shares" type="button">各原料占比(%)</button>
+                    <button class="seg-btn" data-ftr="cats" type="button">原料分类汇总(万吨)</button>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div id="chartUsFeedShares" style="width:100%;height:335px;"></div>
+                  <div class="ustf-feed-strip" id="usFeedTRStrip" style="margin-top:8px;"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <span class="card-title" id="usFeedDrillTitle">🇺🇸 核心原料作物年度三联透视：豆油 (SBO) — 当月 × 累计 × 15年同比增幅</span>
+                  <span class="card-sub">EIA Form 819 作物年度（10月–9月，万吨）· 统一切换三大核心原料同步联动三图</span>
+                </div>
+                <div class="seg-switch" id="usFeedDrillSwitch">
+                  <button class="seg-btn active" data-fd="sbo" type="button">豆油 (SBO)</button>
+                  <button class="seg-btn" data-fd="canola" type="button">菜油 (Canola)</button>
+                  <button class="seg-btn" data-fd="uco" type="button">废食用油 (UCO)</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;">
+                  <div class="eutf-cy-box">
+                    <div class="eutf-cy-head"><span id="usFeedDrillH1">豆油用量 · 当月 (10月–9月季节性)</span></div>
+                    <div id="chartUsFeedDrillMon" style="width:100%;height:265px;"></div>
+                  </div>
+                  <div class="eutf-cy-box">
+                    <div class="eutf-cy-head"><span id="usFeedDrillH2">豆油用量 · 累计 (10月–9月 YTD)</span></div>
+                    <div id="chartUsFeedDrillYtd" style="width:100%;height:265px;"></div>
+                  </div>
+                  <div class="eutf-cy-box">
+                    <div class="eutf-cy-head"><span id="usFeedDrillH3">豆油 · 11/12–25/26 作物年度累计与同比</span></div>
+                    <div id="chartUsFeedDrillYoy" style="width:100%;height:265px;"></div>
+                  </div>
+                </div>
+                <div class="ustf-feed-strip" id="usFeedDrillStrip" style="margin-top:10px;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- US SUB-TAB 4: EPA PRODUCTION, CAPACITY & UTILIZATION -->
+          <div class="usm-panel" id="usm-ops" style="display:none;">
+            <div class="grid-2-eq">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <span class="card-title" id="usEpaSeaTitle">🇺🇸 EPA D4 当月生成量 · 5年季节性 (百万 RINs)</span>
+                    <span class="card-sub" id="usEpaSeaSub">EPA EMTS 官方月报（至 2026-11）· 仅含国内产量与生成量（进出口归口「美国贸易流」）</span>
+                  </div>
+                  <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                    <div class="seg-switch" id="usEpaSeaSwitch">
+                      <button class="seg-btn active" data-es="d4_gen" type="button">D4生成</button>
+                      <button class="seg-btn" data-es="d6_gen" type="button">D6生成</button>
+                      <button class="seg-btn" data-es="bd_prod" type="button">BD国内产量</button>
+                      <button class="seg-btn" data-es="rd_prod" type="button">RD国内产量</button>
+                      <button class="seg-btn" data-es="saf_prod" type="button">SAF国内产量</button>
+                    </div>
+                    <div class="seg-switch" id="usEpaUnitSwitch">
+                      <button class="seg-btn active" data-eu="wt" type="button">万吨</button>
+                      <button class="seg-btn" data-eu="mgal" type="button">百万加仑</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div id="chartUsEpaSeason" style="width:100%;height:335px;"></div>
+                  <div class="ustf-feed-strip" id="usEpaSeaStrip" style="margin-top:8px;"></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <span class="card-title" id="usTfRightCardTitle">🇺🇸 美国 BD / RD 开机率趋势 (EPA/EIA, 2022–2026-11)</span>
+                    <span class="card-sub" id="usTfRightCardSub">实时对比 BD vs RD 开机率及均值线 · 支持切换产量对比 / 总产能 / 脉冲热力图</span>
+                  </div>
+                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                    <div class="seg-switch" id="usTfRightModeSwitch">
+                      <button class="seg-btn active" data-rm="rin_util" type="button">开机率</button>
+                      <button class="seg-btn" data-rm="rin_prod" type="button">BD/RD产量</button>
+                      <button class="seg-btn" data-rm="cap" type="button">总产能</button>
+                      <button class="seg-btn" data-rm="heatmap" type="button">🔥热力图</button>
+                    </div>
+                    <select id="usTfHeatmapMetric" style="display:none;font-size:11.5px;padding:3px 7px;">
+                      <option value="us_bd_util">BD 生物柴油开机率 (%)</option>
+                      <option value="us_rd_util">RD &amp; SAF 开机率 (%)</option>
+                      <option value="us_eth_util">燃料乙醇开机率 (%)</option>
+                      <option value="eia_feed_sbo" selected>EIA 豆油投料 (kt)</option>
+                      <option value="eia_feed_sbo_rd">EIA 豆油→RD投料 (kt)</option>
+                      <option value="eia_feed_uco">EIA 废油 UCO 投料 (kt)</option>
+                      <option value="eia_feed_tallow">EIA 牛油投料 (kt)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div id="chartUsTfHeatmapOrUtil" style="width:100%;height:335px;"></div>
+                  <div class="ustf-feed-strip" id="usTfUtilStrip" style="margin-top:8px;"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <span class="card-title" id="usOpsTblTitle">📋 美国生柴月度产量、产能与开机率并行明细表 (2025-01 ~ 2026-11)</span>
+                  <span class="card-sub" id="usOpsTblSub">单位同步顶部切换（万吨 / 百万加仑）· 完整追踪 BD / RD / SAF 产量及开机率</span>
+                </div>
+                <div class="seg-switch" id="usOpsYearSwitch">
+                  <button class="seg-btn active" data-oy="2026" type="button">2026年</button>
+                  <button class="seg-btn" data-oy="2025" type="button">2025年</button>
+                  <button class="seg-btn" data-oy="all" type="button">全部(23月)</button>
+                </div>
+              </div>
+              <div class="table-wrap" style="max-height:330px;">
+                <table class="ustf-pro-table">
+                  <thead>
+                    <tr>
+                      <th class="c">月份</th>
+                      <th class="r" id="usOpsThBd">BD (万吨)</th>
+                      <th class="r" id="usOpsThRd">RD (万吨)</th>
+                      <th class="r" id="usOpsThBdrd">BD+RD</th>
+                      <th class="r" id="usOpsThSaf">SAF</th>
+                      <th class="r" id="usOpsThTot">BD+RD+SAF</th>
+                      <th class="r" id="usOpsThCapBd">BD月产能</th>
+                      <th class="r">BD开机率</th>
+                      <th class="r" id="usOpsThCapRd">RD月产能</th>
+                      <th class="r">RD开机率</th>
+                    </tr>
+                  </thead>
+                  <tbody id="usOpsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. INDONESIA MONTHLY DEMAND, ESDM HIP PRICING, SUBSIDY & BPDPKS FUND BALANCE -->
+        <div class="mc-section" data-mc-sec="ID">
+          <div class="grid-2-eq">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <span class="card-title" id="idLeftTitle">🇮🇩 印尼国内生柴消费 (GAPKI) &amp; 2026 月度 HIP/补贴表</span>
+                  <span class="card-sub" id="idLeftSub">GAPKI 官方月度生柴棕榈油消费 (万吨) · 支持一键切换 2026 1–12月 ESDM HIP 与补贴明细表</span>
+                </div>
+                <div class="seg-switch" id="idLeftSwitch">
+                  <button class="seg-btn active" data-il="gapki" type="button">GAPKI 国内消费</button>
+                  <button class="seg-btn" data-il="hip_tbl" type="button">2026 HIP/补贴表</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div id="chartIndoMonthlyDemand" class="chart-box"></div>
+                <div id="indoHipTableWrap" class="table-wrap" style="display:none;max-height:335px;">
+                  <table class="ustf-pro-table">
+                    <thead>
+                      <tr>
+                        <th class="c">月份</th>
+                        <th class="r">印尼生柴 HIP (Rp/kg)</th>
+                        <th class="r">印尼柴油 HIP (Rp/L)</th>
+                        <th class="r">印尼生柴补贴 (Rp/L)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="indoHipTableBody"></tbody>
+                  </table>
+                </div>
+                <div class="ustf-feed-strip" id="indoMonthlyStrip" style="margin-top:8px;"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <span class="card-title" id="idHipTitle">🇮🇩 印尼 ESDM 生柴补贴 / HIP 定价 / POGO · 5年季节性</span>
+                  <span class="card-sub" id="idHipSub">2026 当年红线 (含12月预测虚线) vs 2024/2025 与近5年区间均值</span>
+                </div>
+                <div class="seg-switch" id="idHipSwitch">
+                  <button class="seg-btn active" data-ih="subsidy" type="button">生柴补贴</button>
+                  <button class="seg-btn" data-ih="bio_hip" type="button">生柴HIP</button>
+                  <button class="seg-btn" data-ih="diesel_hip" type="button">柴油HIP</button>
+                  <button class="seg-btn" data-ih="pogo" type="button">POGO季节性</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div id="chartIndoHipSeasonal" class="chart-box"></div>
+                <div class="ustf-feed-strip" id="indoHipStrip" style="margin-top:8px;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2-eq">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <span class="card-title">🇮🇩 印尼 BPDPKS 生柴补贴与基金余额推演 (2026-06 ~ 2027-10)</span>
+                  <span class="card-sub" id="idFundSub">左轴：生柴基金余额 (亿美元) · 右轴：生柴补贴 &amp; POGO ($/t) · 检验 B40/B50 资金安全垫</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <div id="chartIndoFundBalance" class="chart-box-sm"></div>
+                <div class="ustf-feed-strip" id="indoFundStrip" style="margin-top:8px;"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <span class="card-title">🇮🇩 印尼 POGO vs BOGO 远期曲线 &amp; 2026 POGO 连3月均</span>
+                  <span class="card-sub" id="idPogoCurveSub">美元/吨 · 跟踪近远月棕榈油/豆油对柴油溢价结构</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <div id="chartIndoPogoCurve" class="chart-box-sm"></div>
+                <div class="ustf-feed-strip" id="indoPogoStrip" style="margin-top:8px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. BRAZIL MONTHLY DEMAND, PRODUCTION & FEEDSTOCK STRUCTURE (ANP 2017-2026) -->
+        <div class="mc-section" data-mc-sec="BR">
+          <div class="grid-2-eq">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <span class="card-title" id="brMainTitle">🇧🇷 巴西生柴月度消费量 / 产量 / 原料用量 · 5年季节性与累计 (ANP)</span>
+                  <span class="card-sub" id="brMainSub">千立方米 (千m³) · 2026 当年红线 vs 2024/2025 + 近5年区间带 (2017–2026-10)</span>
+                </div>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+                  <div class="seg-switch" id="brMetricSwitch">
+                    <button class="seg-btn active" data-bm="consumption" type="button">消费量</button>
+                    <button class="seg-btn" data-bm="production" type="button">产量</button>
+                    <button class="seg-btn" data-bm="total_oil" type="button">总油</button>
+                    <button class="seg-btn" data-bm="soy_oil" type="button">豆油</button>
+                    <button class="seg-btn" data-bm="tallow" type="button">牛油</button>
+                  </div>
+                  <div class="seg-switch" id="brAggSwitch">
+                    <button class="seg-btn active" data-ba="monthly" type="button">当月</button>
+                    <button class="seg-btn" data-ba="ytd" type="button">累计</button>
+                  </div>
+                </div>
+              </div>
+              <div class="card-body">
+                <div id="chartBrazilMonthlyDemand" class="chart-box"></div>
+                <div class="ustf-feed-strip" id="brMonthlyStrip" style="margin-top:8px;"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <span class="card-title" id="brShareTitle">🇧🇷 巴西生柴原料用量占比：豆油 vs 牛油 (2017–2026)</span>
+                  <span class="card-sub" id="brShareSub">ANP 官方月报 · 118个月连续历史全景 &amp; 2023–2026 豆油/牛油季节性切换</span>
+                </div>
+                <div class="seg-switch" id="brShareSwitch">
+                  <button class="seg-btn active" data-bs="history" type="button">2017–2026全景</button>
+                  <button class="seg-btn" data-bs="sbo_sea" type="button">豆油占比季节性</button>
+                  <button class="seg-btn" data-bs="tal_sea" type="button">牛油占比季节性</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div id="chartBrazilFeedShare" class="chart-box"></div>
+                <div class="ustf-feed-strip" id="brShareStrip" style="margin-top:8px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. OTHER KEY COUNTRIES MONTHLY DEMAND (CHINA / SINGAPORE MPA / CANADA / MALAYSIA) -->
+        <div class="mc-section" data-mc-sec="OTHER">
+          <div class="grid-2-eq">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <span class="card-title">🇨🇳 中国 2026 1–10 月分品种生物燃料出口走势 (Argus GTT + 翡翠AI)</span>
+                  <span class="card-sub">千吨 (kt) · 1–10月全品种零断档：SAF 832.6kt · HVO 467.4kt · 传统生柴 752.9kt · 废油 UCO 3,115.8kt</span>
+                </div>
+              </div>
+              <div class="card-body"><div id="chartArgusCnMonthly" class="chart-box"></div></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <span class="card-title" id="otherMonthlyTitle">🇸🇬 新加坡 MPA 月度船用生物燃料销量 (2026-01~11)</span>
+                  <span class="card-sub" id="otherMonthlySub">Argus 追踪新加坡港 B24/B30/B100 船燃月度销量 (kt) · 亚洲 UCOME 边际需求风向标</span>
+                </div>
+                <div class="seg-switch" id="otherMonthlySwitch" style="flex-wrap:wrap;">
+                  <button class="seg-btn active" data-om="sg_mpa" type="button">🇸🇬 新加坡船燃</button>
+                  <button class="seg-btn" data-om="th_bio" type="button">🇹🇭 泰国(B5→B7)</button>
+                  <button class="seg-btn" data-om="sea_trio" type="button">🌴 东南亚三强</button>
+                  <button class="seg-btn" data-om="ar_bio" type="button">🇦🇷 阿根廷(B7.5→B10)</button>
+                  <button class="seg-btn" data-om="kr_rfs" type="button">🇰🇷 韩国(RFS)</button>
+                  <button class="seg-btn" data-om="ca_imp" type="button">🇨🇦 加拿大进口</button>
+                  <button class="seg-btn" data-om="my_mpob" type="button">🇲🇾 马来MPOB</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div id="chartOtherMonthlyDemand" class="chart-box"></div>
+                <div class="ustf-feed-strip" id="otherMonthlyStrip" style="margin-top:8px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- OFFICIAL MONTHLY RELEASE TIMELINE & DUE-WINDOW ALERTS -->
+        <div class="card" id="releaseTimelineCard" style="margin-top:12px;">
+          <div class="card-header">
+            <div>
+              <span class="card-title">📅 全球主要国家官方生柴数据月度发布时间轴与到点更新提醒</span>
+              <span class="card-sub" id="releaseTimelineSub">按每月 1日 → 31日 官方发布窗口排序 · 自动比对今日日期高亮「正在发布 / 即将到点」数据源</span>
+            </div>
+            <span class="badge badge-us" id="releaseTodayBadge">今日追踪中</span>
+          </div>
+          <div class="card-body">
+            <div class="ustf-feed-strip" id="releaseAlertStrip" style="margin-bottom:10px;"></div>
+            <div id="releaseTimelineTrack" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px;"></div>
+            <div class="table-wrap">
+              <table class="ustf-pro-table">
+                <thead>
+                  <tr>
+                    <th class="c">每月发布窗口</th>
+                    <th>国家 / 官方机构</th>
+                    <th>核心更新指标</th>
+                    <th class="c">数据滞后期</th>
+                    <th class="c">系统已入库最新</th>
+                    <th class="c">本月到点状态</th>
+                    <th>官方来源 / 采集通道</th>
+                  </tr>
+                </thead>
+                <tbody id="releaseScheduleBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SD TAB 4: POLICY MANDATES & TRADE REALIGNMENT ==================== -->
+      <section class="sd-tab-panel" id="sdtab-policy">
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">全球十大核心经济体生物柴油政策强制掺混与贸易壁垒全景矩阵</span><span class="card-sub">欧 RED III/C2026-6262 · 英 TRA/RTFO · 美 45Z · 加 CFR · 印马 B50/B15 · 泰 B7/CPO限出 · 巴 B15→B16 · 阿 B10/MIP · 中四重关税 · 韩 RFS 4.0→4.5%</span></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>区域</th>
+                  <th>核心政策框架</th>
+                  <th>2026–2027 强制掺混目标</th>
+                  <th>贸易壁垒与合规变量</th>
+                  <th>对供需与贸易流的核心影响</th>
+                </tr>
+              </thead>
+              <tbody id="policyMatrixBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" id="marketNewsWireCard">
+          <div class="card-header">
+            <div>
+              <span class="card-title">近 1 月全球生柴市场消息与政策传闻雷达</span>
+              <span class="card-sub" id="marketNewsWireSub">近 30 天滚动 · 按时间倒序，同日优先 ① Argus 权威 → ② 翡翠AI 快讯 → ③ 市场传闻（真假无论）</span>
+            </div>
+            <div class="mnw-controls">
+              <div class="seg-switch" id="mnwTierSwitch">
+                <button class="seg-btn active" data-tier="ALL">全部 <span class="mnw-cnt" id="mnwCntAll">0</span></button>
+                <button class="seg-btn" data-tier="argus">① Argus <span class="mnw-cnt" id="mnwCntArgus">0</span></button>
+                <button class="seg-btn" data-tier="feicui">② 翡翠AI <span class="mnw-cnt" id="mnwCntFeicui">0</span></button>
+                <button class="seg-btn" data-tier="rumor">③ 市场传闻 <span class="mnw-cnt" id="mnwCntRumor">0</span></button>
+              </div>
+              <div class="seg-switch" id="mnwRegionSwitch">
+                <button class="seg-btn active" data-reg="ALL">全区域</button>
+                <button class="seg-btn" data-reg="EU">欧洲</button>
+                <button class="seg-btn" data-reg="US">美国</button>
+                <button class="seg-btn" data-reg="LATAM">南美</button>
+                <button class="seg-btn" data-reg="CN">中国</button>
+                <button class="seg-btn" data-reg="SEA">东南亚</button>
+              </div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="mnw-feed" id="marketNewsWireFeed"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SD TAB 5: US FEEDSTOCKS & BIO PRODUCTS TRADEFLOW (INSTITUTIONAL DESK) ==================== -->
+      <section class="sd-tab-panel" id="sdtab-us_tradeflow">
+        <!-- Executive Command Banner + Excel Export Actions -->
+        <div class="ustf-hero">
+          <div class="ustf-hero-top">
+            <div style="flex:1;min-width:280px;">
+              <div class="ustf-hero-title">🇺🇸 美国生物燃料贸易流、原料投料结构与 EIA 开机率分析台 (US Tradeflow Desk)</div>
+              <div class="ustf-hero-sub" id="usTfSourceNote">实证数据源：翡翠AI MCP（US Census 分国别海关 HS 2710194550 / 3826 / 151800 / 150210 / 1514，截至 2026-10）+ U.S. EIA 官方数据库（PSM EPOORDO / Form EIA-819 / MER 10.3 &amp; 10.4，截至 2026-09）· 全量重量口径统一为 <b>万吨</b>（RD 出口额先行指标为 MUSD）</div>
+              <div class="ustf-hero-badges" id="usTfBadges" style="margin-top:7px;">
+                <span class="ustf-src-pill">US Census 截至 2026-10</span>
+                <span class="ustf-src-pill">U.S. EIA 截至 2026-09</span>
+              </div>
+            </div>
+            <div class="ustf-hero-actions">
+              <button class="ustf-btn-export-primary" id="btnOpenUsTfExport" title="打开自定义 Excel 导出窗口（可选板块、年份与透视格式）">📥 导出 Excel 窗口</button>
+              <a class="ustf-btn-export-direct" href="./exports/US_Biofuels_Tradeflow_2020_2026.xlsx" download="US_Biofuels_Tradeflow_2020_2026.xlsx" title="直接下载预排版 7 工作表完整机构版 .xlsx">⬇ 全量工作簿 (.xlsx)</a>
+            </div>
+          </div>
+          <div class="ustf-kpi-strip" id="usTfKpiStrip"></div>
+        </div>
+
+        <!-- ROW 1: Finished Biofuel Trade Balance (Diverging Flow Chart + Corridor Matrix Table) -->
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <span class="card-title">美国成品生柴 (RD / BD) 净贸易平衡与流向重构 (2023–2026)</span>
+                <span class="card-sub" id="usTfBalanceSub">正轴=进口 · 负轴=出口分流向 · 折线=净进口（单位统一：万吨/月；可切「RD出口额先行」直看 2026-10 海关反弹）</span>
+              </div>
+              <div class="seg-switch" id="usTfBalanceSwitch">
+                <button class="seg-btn active" data-bm="rd">RD 可再生柴油 (万吨)</button>
+                <button class="seg-btn" data-bm="rd_val">RD 出口额先行 (26-10)</button>
+                <button class="seg-btn" data-bm="bd">BD 传统生物柴油 (万吨)</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="chartUsTfBalance" style="width:100%;height:365px;"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <span class="card-title">RD &amp; BD 进出口核心通道量化矩阵</span>
+                <span class="card-sub">点击任意通道行可钻取 2020–2026 月度明细与季节性对比</span>
+              </div>
+            </div>
+            <div class="table-wrap" style="max-height:392px;">
+              <table class="ustf-pro-table">
+                <thead>
+                  <tr>
+                    <th>贸易通道</th>
+                    <th class="c">最新月</th>
+                    <th class="r">单月值</th>
+                    <th class="r">同比</th>
+                    <th class="r">2026 YTD</th>
+                    <th class="r">YTD同比</th>
+                    <th class="c">25–26 走势</th>
+                  </tr>
+                </thead>
+                <tbody id="usTfTradeMatrixBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ROW 2: Feedstock Import Origin Mix (Stacked Area + Origin Share Breakdown Table) -->
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <span class="card-title" id="usTfOriginChartTitle">美国废食用油 (UCO) 分国别进口结构演变 (2023–2026)</span>
+                <span class="card-sub">US Census 月度海关实测 · 替代6张独立单国图，直接透视来源国切换</span>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <div class="seg-switch" id="usTfOriginCommSwitch">
+                  <button class="seg-btn active" data-oc="uco">♻️ UCO 废油</button>
+                  <button class="seg-btn" data-oc="tallow">🥩 牛油 Tallow</button>
+                  <button class="seg-btn" data-oc="canola">🌼 菜籽油 Canola</button>
+                </div>
+                <div class="seg-switch" id="usTfOriginUnitSwitch">
+                  <button class="seg-btn active" data-ou="abs">绝对量 万吨</button>
+                  <button class="seg-btn" data-ou="pct">份额 %</button>
+                </div>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="chartUsTfOriginStack" style="width:100%;height:345px;"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <span class="card-title" id="usTfOriginTableTitle">分国别 2026 YTD 份额与近3月脉冲对比</span>
+                <span class="card-sub">份额条 + 同口径 YTD 同比 + 最近 3 个月实绩 (万吨)</span>
+              </div>
+            </div>
+            <div class="table-wrap" style="max-height:372px;">
+              <table class="ustf-pro-table">
+                <thead>
+                  <tr>
+                    <th>来源国 / 区域</th>
+                    <th class="r">2026 YTD</th>
+                    <th style="width:118px;">YTD 占比</th>
+                    <th class="r">YTD同比</th>
+                    <th class="r">8月</th>
+                    <th class="r">9月</th>
+                    <th class="r">10月</th>
+                  </tr>
+                </thead>
+                <tbody id="usTfOriginTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ROW 3 MOVED TO TAB 4 (4. 主要国家生柴月度需求 -> 美国区) -->
+        <div class="formula-note" style="margin:0 0 12px;background:#f8fafc;border-left:3px solid #2563eb;padding:8px 12px;">
+          <b>📌 架构提示：</b>原「美国 EIA 五大原料月度投料结构」与「季节性热力图 / 三大开机率趋势」双图已整合迁入 <b>「4. 主要国家生柴月度需求 → 🇺🇸 美国」</b> 板块，本页聚焦美国分国别进出口贸易流与 38 项全量导出工作台（重量口径全部统一为 <b>万吨</b>）。
+        </div>
+
+        <!-- ROW 4: Master 35-Series Analytical Data Workbench -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="card-title">美国生物燃料与原料 38 项月度实证指标全量工作台</span>
+              <span class="card-sub">支持检索、分组筛选、单指标季节性钻取及一键导出单表或自定义 Excel 工作簿（全部重量指标已统一为 万吨）</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <input type="text" id="usTfTableSearch" placeholder="检索指标、国别或来源..." style="width:185px;" />
+              <div class="seg-switch" id="usTfGroupSwitch">
+                <button class="seg-btn active" data-ug="all">全部 (38)</button>
+                <button class="seg-btn" data-ug="bio_trade">RD &amp; BD (15)</button>
+                <button class="seg-btn" data-ug="uco">UCO (6)</button>
+                <button class="seg-btn" data-ug="tallow">牛油 (6)</button>
+                <button class="seg-btn" data-ug="feedstock">菜油/投料 (8)</button>
+                <button class="seg-btn" data-ug="utilization">开机率 (3)</button>
+              </div>
+              <button class="btn-primary" id="btnOpenUsTfExport2" style="padding:4px 11px;font-size:11.5px;">📥 导出 Excel</button>
+            </div>
+          </div>
+          <div class="table-wrap" style="max-height:460px;">
+            <table class="ustf-pro-table">
+              <thead>
+                <tr>
+                  <th style="width:104px;">板块</th>
+                  <th>指标名称</th>
+                  <th class="c" style="width:60px;">单位</th>
+                  <th class="c" style="width:82px;">最新月</th>
+                  <th class="r" style="width:84px;">最新单月</th>
+                  <th class="r" style="width:82px;">单月同比</th>
+                  <th class="r" style="width:94px;">2026 YTD</th>
+                  <th class="r" style="width:98px;">25同口径YTD</th>
+                  <th class="r" style="width:82px;">YTD 同比</th>
+                  <th class="c" style="width:108px;">25–26 走势</th>
+                  <th style="width:155px;">实证来源</th>
+                  <th class="c" style="width:118px;">钻取 / 导出</th>
+                </tr>
+              </thead>
+              <tbody id="usTfMasterTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Modal 1: Single-Series Deep-Dive Inspection (Monthly Matrix + Optional Seasonal Chart) -->
+        <div class="ustf-modal" id="usTfModal" style="display:none;">
+          <div class="ustf-modal-backdrop" id="usTfModalBackdrop"></div>
+          <div class="ustf-modal-dialog">
+            <div class="ustf-modal-header">
+              <div>
+                <div class="ustf-modal-title" id="usTfModalTitle">--</div>
+                <div class="ustf-modal-sub" id="usTfModalSub">--</div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <button class="btn-primary" id="usTfModalExportOne" style="padding:4px 12px;font-size:12px;">📥 导出该指标 (.xlsx)</button>
+                <button class="btn-outline" id="usTfModalClose" style="padding:4px 12px;">✕ 关闭</button>
+              </div>
+            </div>
+            <div class="ustf-modal-body">
+              <div id="usTfModalChart" style="width:100%;height:310px;"></div>
+              <div class="table-wrap" style="margin-top:12px;max-height:250px;">
+                <table id="usTfModalTable"></table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Modal 2: Dedicated Professional Excel Export Center -->
+        <div class="ustf-modal" id="usTfExportModal" style="display:none;">
+          <div class="ustf-modal-backdrop" id="usTfExportBackdrop"></div>
+          <div class="ustf-modal-dialog" style="width:min(860px,94vw);">
+            <div class="ustf-modal-header" style="background:linear-gradient(90deg,#0f2942 0%,#163a5f 100%);color:#fff;">
+              <div>
+                <div class="ustf-modal-title" style="color:#fff;">📥 美国生物燃料与原料贸易流 · Excel 数据导出中心</div>
+                <div class="ustf-modal-sub" style="color:rgba(226,232,240,0.85);">支持一键下载 7 表精编机构版工作簿，或按板块 / 年份 / 透视结构自定义生成标准 .xlsx / .csv</div>
+              </div>
+              <button class="btn-outline" id="usTfExportClose" style="padding:4px 12px;background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.3);">✕ 关闭</button>
+            </div>
+            <div class="ustf-modal-body">
+              <!-- Quick Master Workbook Card -->
+              <div class="ustf-export-quick">
+                <div>
+                  <div style="font-size:13.5px;font-weight:800;color:#0f2942;">🏆 一键下载：完整精编机构版工作簿 (7 个工作表 · 标准 .xlsx)</div>
+                  <div style="font-size:11.5px;color:#475569;margin-top:3px;">内置样式表头、冻结窗格与数字精度：含 <b>0_总览KPI与数据目录</b> + <b>5大主题月度矩阵表</b> + <b>6_全量透视长表RawData (2,442行，可直接建透视表)</b></div>
+                </div>
+                <a class="ustf-btn-export-primary" href="./exports/US_Biofuels_Tradeflow_2020_2026.xlsx" download="US_Biofuels_Tradeflow_2020_2026.xlsx" style="text-decoration:none;white-space:nowrap;">⬇ 立即下载完整 .xlsx</a>
+              </div>
+
+              <!-- Custom Export Builder -->
+              <div class="ustf-export-section">
+                <div class="ustf-export-sec-title">自定义勾选导出配置</div>
+                <div class="ustf-export-grid">
+                  <div>
+                    <div class="ustf-export-lbl">1. 选择导出数据板块 <button type="button" class="ustf-mini-link" id="btnExpAllGroups">全选</button></div>
+                    <div class="ustf-check-list" id="expGroupChecks">
+                      <label><input type="checkbox" value="bio_trade" checked /> RD &amp; BD 进出口贸易流 (15项)</label>
+                      <label><input type="checkbox" value="uco" checked /> UCO 废食用油分国别进口 (6项)</label>
+                      <label><input type="checkbox" value="tallow" checked /> 牛油 Tallow 分国别进口 (6项)</label>
+                      <label><input type="checkbox" value="feedstock" checked /> 菜籽油进口与 EIA 原料投料 (8项)</label>
+                      <label><input type="checkbox" value="utilization" checked /> BD / RD / 乙醇装置开机率 (3项)</label>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="ustf-export-lbl">
+                      2. 选择年份范围
+                      <button type="button" class="ustf-mini-link" data-yp="2y">近2年</button>
+                      <button type="button" class="ustf-mini-link" data-yp="4y">近4年</button>
+                      <button type="button" class="ustf-mini-link" data-yp="all">全部</button>
+                    </div>
+                    <div class="ustf-year-pills" id="expYearChecks">
+                      <label><input type="checkbox" value="2026" checked /> 2026</label>
+                      <label><input type="checkbox" value="2025" checked /> 2025</label>
+                      <label><input type="checkbox" value="2024" checked /> 2024</label>
+                      <label><input type="checkbox" value="2023" checked /> 2023</label>
+                      <label><input type="checkbox" value="2022" checked /> 2022</label>
+                      <label><input type="checkbox" value="2021" checked /> 2021</label>
+                      <label><input type="checkbox" value="2020" checked /> 2020</label>
+                    </div>
+                    <div class="ustf-export-lbl" style="margin-top:12px;">3. 选择文件排版结构</div>
+                    <div class="ustf-radio-list" id="expFormatRadios">
+                      <label><input type="radio" name="expFmt" value="xlsx_multi" checked /> <b>分板块多工作表 (.xlsx)</b> — 含总览目录 + 各板块 1–12月矩阵表</label>
+                      <label><input type="radio" name="expFmt" value="xlsx_pivot" /> <b>透视长表格式 (.xlsx)</b> — 单表规范字段，直接建 Excel 透视表 / PowerBI</label>
+                      <label><input type="radio" name="expFmt" value="csv_flat" /> <b>标准长表 CSV (.csv)</b> — UTF-8 BOM 编码，Excel / Python 无乱码直开</label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Live Export Stats & Preview -->
+              <div class="ustf-export-preview-bar">
+                <span id="expPreviewStats">已选 38 项指标 · 7 个年份 · 约 2,509 条月度实测记录</span>
+                <button class="ustf-btn-export-primary" id="btnRunCustomExport">⬇ 生成并导出自定义文件</button>
+              </div>
+              <div class="table-wrap" style="max-height:190px;margin-top:8px;">
+                <table class="ustf-pro-table" id="expPreviewTable"></table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div><!-- /#module-sd -->
+
+    <!-- ==================== MODULE 3: TRADING CONSTRUCTION ==================== -->
+    <div class="module-section" id="module-trading">
+      <!-- Top 5 Quantitative Anchors KPI Strip -->
+      <section class="kpi-grid">
+        <div class="kpi-card kpi-us kpi-clickable" data-kpi-code="us_cbot_sbo" data-kpi-compare="ar_sbo_diff,br_sbo_paranagua_diff" title="点击查看 CBOT 豆油主力与南美基差贴水历史走势">
+          <div class="kpi-top"><span class="kpi-label">🇺🇸 CBOT 豆油主力 (ZL=F)</span><span class="kpi-date">2026全频 · 内部多源整理/Argus</span></div>
+          <div class="kpi-val-row"><span class="kpi-val num" id="trKpiCbotVal">58.15</span><span class="kpi-unit">¢/lb</span><span class="kpi-click-hint">📈 走势</span></div>
+          <div class="kpi-sub"><span>最强镜像：阿根廷基差 <b>r = -0.975</b></span><span>巴西基差 <b>r = -0.968</b></span></div>
+        </div>
+        <div class="kpi-card kpi-eu kpi-clickable" data-kpi-code="us_dco_ia" data-kpi-compare="us_cbot_sbo,us_b100_chi,us_rin_d4" title="点击查看美国中西部 DCO / 豆油 / B100 / D4 RIN 历史走势">
+          <div class="kpi-top"><span class="kpi-label">🇺🇸 美豆油本土原料与政策锚</span><span class="kpi-date">n = 235 交易日实测</span></div>
+          <div class="kpi-val-row"><span class="kpi-val num pos">+0.966</span><span class="kpi-unit">中西部 DCO r</span><span class="kpi-click-hint">📈 走势</span></div>
+          <div class="kpi-sub"><span>芝加哥 B100 +0.841</span><span>D4 RIN +0.793 (BOHO仅+0.078)</span></div>
+        </div>
+        <div class="kpi-card kpi-cn kpi-clickable" data-kpi-code="sea_bmd_palm_m3" data-kpi-compare="sea_palm_olein_fob,sea_pome_my_fob" title="点击查看 BMD 棕榈油 / 印马液油 / POME 历史走势">
+          <div class="kpi-top"><span class="kpi-label">🇨🇳 DCE 棕榈油主力 (P0)</span><span class="kpi-date">2026连续 · 内部多源整理 MCP</span></div>
+          <div class="kpi-val-row"><span class="kpi-val num" id="trKpiDceVal">8,850</span><span class="kpi-unit">元/吨</span><span class="kpi-click-hint">📈 走势</span></div>
+          <div class="kpi-sub"><span>BMD 主力 <b>r = +0.937</b></span><span>印马液油 +0.827 · POME +0.750</span></div>
+        </div>
+        <div class="kpi-card kpi-sea kpi-clickable" data-kpi-code="eu_hvo4_fob" data-kpi-compare="eu_hvo2_fob,sea_pome_my_fob" title="点击查看欧洲 HVO IV / HVO II 与马来 POME 跨洲传导走势">
+          <div class="kpi-top"><span class="kpi-label">🇪🇺 棕油跨洲先进生柴锚</span><span class="kpi-date">POME 基 HVO IV 传导链</span></div>
+          <div class="kpi-val-row"><span class="kpi-val num pos">+0.795</span><span class="kpi-unit">欧HVO IV r</span><span class="kpi-click-hint">📈 走势</span></div>
+          <div class="kpi-sub"><span class="pos">H2 飙至 +0.834</span><span>IV−II 溢价 H2 +0.835 (领先2日)</span></div>
+        </div>
+        <div class="kpi-card kpi-latam kpi-clickable" data-kpi-code="eu_margin_ucome" data-kpi-compare="eu_spread_rme_gasoil,eu_ucome_fob" title="点击查看欧洲 UCOME 加工毛利与 RME-柴油升水历史走势">
+          <div class="kpi-top"><span class="kpi-label">📊 棕油利润与柴油升水锚</span><span class="kpi-date">欧洲生柴景气 × 能源属性</span></div>
+          <div class="kpi-val-row"><span class="kpi-val num">+0.723</span><span class="kpi-unit">UCOME毛利 r</span><span class="kpi-click-hint">📈 走势</span></div>
+          <div class="kpi-sub"><span class="pos">H2 达 +0.798</span><span class="neg">RME-柴油升水 r = -0.694</span></div>
+        </div>
+      </section>
+
+      <!-- Trading Construction Sub-Tabs -->
+      <nav class="tabs-bar">
+        <div class="tabs" id="trTabs">
+          <button class="tab-btn active" data-trtab="cbot">1. 美盘豆油主力 (CBOT SBO) · Top 3 关系图与归因</button>
+          <button class="tab-btn" data-trtab="dce">2. DCE 棕榈油主力 (P0) · Top 3 关系图与归因</button>
+          <button class="tab-btn" data-trtab="eu">3. 欧洲主线 (ICE柴油 / RME / HVO) · Top 3 关系图与归因</button>
+          <button class="tab-btn" data-trtab="equities">4. 欧美中生柴上市龙头 (10家) · 股价比价与产销盈利</button>
+        </div>
+        <div class="benchmark-hint">量化方法：2026 全年日频 180 项 Argus 价格/价差/利润全扫描（剔除同源现货自回归，检验水平 r、5日变动 r、H2 稳定性与 ±5日领先滞后）</div>
+        <div class="benchmark-hint" style="color:#b45309;border-left:3px solid #f59e0b;">⚠️ 风险提示：以下相关系数多基于价格水平值，非平稳序列下存在伪回归风险；相关不等于因果，文中"实盘信号"均为研究假设，需结合差分/协整检验与基本面验证，不构成投资建议。</div>
+      </nav>
+
+      <!-- ==================== TR TAB 1: CBOT SOYBEAN OIL ==================== -->
+      <section class="tr-tab-panel active" id="trtab-cbot">
+        <!-- CBOT Pair 1 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="tr-rank-tag">美豆油 Top #1 · 价差/基差锚</span>
+              <span class="card-title">CBOT 豆油主力 vs 南美豆油对 CBOT 基差贴水（阿根廷 / 巴西）</span>
+              <span class="card-sub">双轨定价与美国 45Z 政策溢价温度计 · 全库非同源指标相关性绝对第一</span>
+            </div>
+            <div class="tr-metrics-strip" id="trStatsCbot1"></div>
+          </div>
+          <div class="card-body">
+            <div class="tr-pair-grid">
+              <div><div id="chartTrCbot1" class="tr-chart-box"></div></div>
+              <div class="tr-analysis-box">
+                <div class="tr-analysis-sec">
+                  <h4>📌 量化实证特征（2026 全年 n=235）</h4>
+                  <p>阿根廷豆油对 CBOT 基差与美豆油主力呈近乎完美镜像负相关（<b>水平 r = -0.975</b>，<b>5日变动 r = -0.800</b>，下半年 <b>r = -0.967</b>，零滞后同步）；巴西巴拉那瓜豆油基差亦高达 <b>r = -0.968</b>（5日变动 <b>-0.839</b>）。</p>
+                </div>
+                <div class="tr-analysis-sec">
+                  <h4>🧠 合理性解释：45Z“北美政策围墙”撕裂全球豆油定价</h4>
+                  <p>2026 年美国 45Z 税抵取消 ILUC 惩罚后，北美本土豆油制生柴税抵翻倍至 <b>$0.53–$0.64/USG</b>，叠加 EPA 创纪录 RVO，将 CBOT 豆油推升为独享政策红利的“内循环资产”；而南美豆油既被排除在 45Z 之外，又受印度/全球食用油价格天花板约束。因此 <b>CBOT 涨得越凶、南美基差只能等幅砸深贴水</b>以维持南美 FOB 出口竞争力。</p>
+                </div>
+                <div class="tr-analysis-sec tr-signal-box">
+                  <h4>🎯 实盘交易建构信号</h4>
+                  <p>南美基差是检验 CBOT 上涨成色的<b>最佳“泡沫温度计”</b>：若 CBOT 急涨而南美基差深贴至极值区间（<b>-15 ~ -22 ¢/lb</b>），说明纯属美国政策溢价驱动而非全球油脂短缺；一旦 EPA/RIN 预期松动，<b>做空 CBOT 豆油 / 做多南美基差回归</b>胜率与盈亏比极高。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CBOT Pair 2 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="tr-rank-tag">美豆油 Top #2 · 低碳原料与套利锚</span>
+              <span class="card-title">CBOT 豆油主力 vs 美国低 CI 废油原料（DCO / UCO）及美中 UCO 套利价差</span>
+              <span class="card-sub">北美 RD/BD 炼厂边际原料替代矩阵 · 检验炼厂高价真实承接力</span>
+            </div>
+            <div class="tr-metrics-strip" id="trStatsCbot2"></div>
+          </div>
+          <div class="card-body">
+            <div class="tr-pair-grid">
+              <div><div id="chartTrCbot2" class="tr-chart-box"></div></div>
+              <div class="tr-analysis-box">
+                <div class="tr-analysis-sec">
+                  <h4>📌 量化实证特征（2026 全年 n=215–235）</h4>
+                  <p>中西部玉米油 DCO 与 CBOT 豆油高度同步正相关（<b>r = +0.966</b>，5日变动 <b>+0.695</b>，零滞后）；美湾 UCO（<b>r = +0.945</b>）与牛油 BFT（<b>r = +0.938</b>）略滞后 CBOT <b>2–3 个交易日</b>；美中 UCO 价差同步走阔（<b>r = +0.935</b>）。</p>
+                </div>
+                <div class="tr-analysis-sec">
+                  <h4>🧠 合理性解释：EIA 投料替代机制 × 外源 UCO 供给阻断</h4>
+                  <p>EIA 2026 年 9 月实测美国生柴原料投料 123.7 mn lb/d 中，豆油（38.1%）、牛油（20.5%）、UCO（17.0%）与 DCO（11.5%）在 RD 装置中按“碳强度 CI 折价 + 45Z 税抵”动态互换。豆油领涨会立刻抬高 RD 炼厂对低 CI 替代料的竞价天花板；且由于 45Z 限制非北美废油，中国 EPA UCO 无法平抑美湾价格，导致美中 UCO 价差随 CBOT 同步扩张。</p>
+                </div>
+                <div class="tr-analysis-sec tr-signal-box">
+                  <h4>🎯 实盘交易建构信号</h4>
+                  <p>利用 <b>2–3 日滞后窗口做“背离验证”</b>：当 CBOT 豆油突破新高，若中西部 DCO（同步）与美湾 UCO/牛油（2–3日内）<b>拒绝跟涨、美中 UCO 价差收窄</b>，说明 RD 炼厂真实采购已遇天花板，美豆油多头应及时止盈或切换反手试空。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CBOT Pair 3 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="tr-rank-tag">美豆油 Top #3 · 成品与政策信用锚</span>
+              <span class="card-title">CBOT 豆油主力 vs 芝加哥 B100 成品、D4 RIN 合规信用及美阿生柴价差</span>
+              <span class="card-sub">为何 2026 年传统 BOHO 失效（r=+0.078），而 B100 + RIN 成为核心定价锚？</span>
+            </div>
+            <div class="tr-metrics-strip" id="trStatsCbot3"></div>
+          </div>
+          <div class="card-body">
+            <div class="tr-pair-grid">
+              <div><div id="chartTrCbot3" class="tr-chart-box"></div></div>
+              <div class="tr-analysis-box">
+                <div class="tr-analysis-sec">
+                  <h4>📌 量化实证特征（2026 全年 n=235）</h4>
+                  <p>芝加哥 B100（<b>r = +0.841</b>，5日变动 <b>+0.633</b>，H2 升至 <b>+0.893</b>）、美阿生柴价差（<b>r = +0.806</b>，5日变动 <b>+0.626</b>）与 D4/D6 RIN（<b>r = +0.793 / +0.829</b>）均与 CBOT 强正相关，而经典 <b>BOHO 价差相关性仅 +0.078</b>！领先滞后检验显示 CBOT 豆油通常领先 B100/RIN 约 <b>3–5 个交易日</b>定价。</p>
+                </div>
+                <div class="tr-analysis-sec">
+                  <h4>🧠 合理性解释：中东柴油脉冲干扰 BOHO，综合合规收入主导边际支付力</h4>
+                  <p>2026 年中东冲突引发化石柴油剧烈波动，直接扰乱了 BOHO（豆油−柴油）的信号纯度。生柴厂实际按 <b>“B100 现货 + 1.5×D4 RIN + 45Z 税抵”</b> 决定豆油最高买价：3 月 EPA 敲定高 RVO 推动 D4 RIN 冲高、打开 B100 与美阿价差，驱动美豆油趋势大涨；10–11 月 RIN 触及政策顶回调，美豆油随即见顶回落。</p>
+                </div>
+                <div class="tr-analysis-sec tr-signal-box">
+                  <h4>🎯 实盘交易建构信号</h4>
+                  <p>在地缘柴油高波年份，用 <b>「D4 RIN + 芝加哥 B100 + 美阿生柴价差」替代单一 BOHO</b> 作为美豆油多空过滤器：三者共振上行时顺势做多 CBOT 豆油（油强粕弱）；当 D4 RIN 掉头且美阿价差收窄时，果断布局美豆油空头或油粕比反套。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Full Top-15 Quantitative Audit Table for CBOT SBO -->
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">📊 美盘豆油主力 (CBOT SBO) vs Argus 全库 2026 相关性全景 Top 15 审计表</span><span class="card-sub">覆盖水平 r、R²、5日变动 r、下半年 H2 稳定性与领先滞后检验（正值=Argus领先期货，负值=期货领先Argus）</span></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="c">排名</th>
+                  <th>Argus 指标名称</th>
+                  <th>类型</th>
+                  <th class="r">样本天数</th>
+                  <th class="r">2026 水平 r</th>
+                  <th class="r">拟合度 R²</th>
+                  <th class="r">5日变动 r</th>
+                  <th class="r">H2 相关性</th>
+                  <th class="c">最优领先/滞后</th>
+                  <th class="r">最新值</th>
+                </tr>
+              </thead>
+              <tbody id="trCbotTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TR TAB 2: DCE PALM OIL ==================== -->
+      <section class="tr-tab-panel" id="trtab-dce">
+        <!-- DCE Pair 1 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="tr-rank-tag">DCE 棕榈油 Top #1 · 产地成本与生柴废油链</span>
+              <span class="card-title">DCE 棕榈油主力 (P0) vs 马盘 BMD、印马棕榈液油及马来粗制 POME 废油</span>
+              <span class="card-sub">100% 进口成本定价锚 × 印尼 B50 与棕榈副产物（POME / PFAD）生柴共振</span>
+            </div>
+            <div class="tr-metrics-strip" id="trStatsDce1"></div>
+          </div>
+          <div class="card-body">
+            <div class="tr-pair-grid">
+              <div><div id="chartTrDce1" class="tr-chart-box"></div></div>
+              <div class="tr-analysis-box">
+                <div class="tr-analysis-sec">
+                  <h4>📌 量化实证特征（2026 全年 n=213–221）</h4>
+                  <p>马盘 BMD 棕榈油主力与 DCE P0 保持刚性零滞后锚定（<b>r = +0.937</b>，5日变动 <b>+0.821</b>，日频 <b>+0.756</b>）；印马棕榈液油 FOB（<b>r = +0.827</b>，5日变动 <b>+0.753</b>）；更具生柴增量信号的是 <b>印尼 PFAD（H2 r = +0.892）与马来粗制 POME（全年 r = +0.750）</b>。</p>
+                </div>
+                <div class="tr-analysis-sec">
+                  <h4>🧠 合理性解释：印尼 B50 抽干产地供给 + 禁止粗 POME 出口放大副产溢价</h4>
+                  <p>我国棕榈油 100% 依赖进口，内盘 P0 紧跟 BMD 与 FOB 成本。2026 年 7 月印尼正式将 B40 升级为 <b>B50（ESDM 配额 16.7 mn kl）</b>并持续禁止粗 POME 出口，不仅锁死印尼毛棕出口供给，更令精炼副产物（PFAD）与废水油（POME）成为全球生柴稀缺原料，形成 <b>“生柴抢料 → POME/PFAD 走强 → 夯实毛棕底部”</b> 的正向共振。</p>
+                </div>
+                <div class="tr-analysis-sec tr-signal-box">
+                  <h4>🎯 实盘交易建构信号</h4>
+                  <p>将 <b>「马来 POME / 印尼 PFAD 相对棕榈液油的溢价」</b>作为 DCE 棕榈油的景气度验证器：当 P0 随 BMD 上涨且 <b>POME/PFAD 同步走强</b>，代表东南亚生柴+出口需求真实偏紧（顺势多头）；若 P0 拉升但 POME/液油滞涨，说明内盘透支升水或受高库存压制，宜逢高减仓。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- DCE Pair 2 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="tr-rank-tag">DCE 棕榈油 Top #2 · 跨洲先进生柴领先锚</span>
+              <span class="card-title">DCE 棕榈油主力 (P0) vs 欧洲 HVO IV (POME基) 及 HVO IV−II 先进溢价</span>
+              <span class="card-sub">全库非棕榈油成品相关性第一 · 德国 2027 取消 POME 资格的跨洲变盘雷达</span>
+            </div>
+            <div class="tr-metrics-strip" id="trStatsDce2"></div>
+          </div>
+          <div class="card-body">
+            <div class="tr-pair-grid">
+              <div><div id="chartTrDce2" class="tr-chart-box"></div></div>
+              <div class="tr-analysis-box">
+                <div class="tr-analysis-sec">
+                  <h4>📌 量化实证特征（2026 全年 n=223）</h4>
+                  <p>在全部非棕榈油成品中，<b>欧洲 HVO IV 类（FOB ARA）与 DCE P0 相关性高居第一（全年 r = +0.795，H2 飙升至 +0.834）</b>；中国 HVO IV（<b>r = +0.765，H2 +0.800</b>）；尤为关键的是 <b>欧洲 HVO IV − II 价差（IX-A 溢价）在下半年与 DCE P0 相关性高达 +0.835，且领先 DCE 约 +2 个交易日！</b></p>
+                </div>
+                <div class="tr-analysis-sec">
+                  <h4>🧠 合理性解释：HVO IV 指定原料 = 东南亚 POME，欧洲政策变盘直击棕油溢价</h4>
+                  <p>Argus 2026 口径下，HVO IV 锚定的正是 <b>RED 合规棕榈油厂废水油（POME）</b>。前 10 个月欧洲高额 Annex IX-A 溢价把 HVO IV 推升至 $3,200+/t，通过 POME→PFAD→CPO 链条为棕榈油注入强劲生柴溢价；而 <b>11–12 月德国正式确认 2027 年剔除 POME 合规资格</b>，HVO IV−II 价差雪崩至 13 个月新低 $20/m³，直接对应 DCE P0 自 9,733 高位回落至 8,200–8,850 区间！</p>
+                </div>
+                <div class="tr-analysis-sec tr-signal-box">
+                  <h4>🎯 实盘交易建构信号</h4>
+                  <p>建立 <b>「欧洲 HVO IV−II 溢价 → DCE 棕榈油」跨市场领先监测</b>：当 HVO IV−II 溢价趋势性收敛（或单周急跌），往往提前 1–3 日预示欧洲生柴端对东南亚棕榈系原料需求退潮，结合马棕 MPOB 累库（370 万吨新高），构成高确定性的 <b>做空 DCE P0 或做空棕豆价差（空P多Y）</b> 交易建构。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- DCE Pair 3 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="tr-rank-tag">DCE 棕榈油 Top #3 · 生柴利润与柴油升水锚</span>
+              <span class="card-title">DCE 棕榈油主力 (P0) vs 欧洲 UCOME/HVO 毛利及 RME 对 ICE 柴油升水</span>
+              <span class="card-sub">全库利润/价差类最强关联 · 甄别「能源/柴油驱动」vs「欧洲局部物流驱动」</span>
+            </div>
+            <div class="tr-metrics-strip" id="trStatsDce3"></div>
+          </div>
+          <div class="card-body">
+            <div class="tr-pair-grid">
+              <div><div id="chartTrDce3" class="tr-chart-box"></div></div>
+              <div class="tr-analysis-box">
+                <div class="tr-analysis-sec">
+                  <h4>📌 量化实证特征（2026 全年 n=223）</h4>
+                  <p>欧洲 UCOME 加工净毛利位居全部利润指标第一（<b>r = +0.723，H2 达 +0.798</b>），欧洲 HVO II 毛利（<b>r = +0.670，H2 +0.741，领先 DCE +1 日</b>）；同时 <b>欧洲 RME 对 ICE 柴油升水呈显著负相关（r = -0.694，5日变动 -0.382，日频 -0.353）</b>，优于经典 POGO 价差（-0.344）。</p>
+                </div>
+                <div class="tr-analysis-sec">
+                  <h4>🧠 合理性解释：欧洲生柴利润景气度 × 化石柴油主导的升水反向规律</h4>
+                  <p>一方面，欧洲 UCOME/HVO 毛利走扩与德国 GHG 碳票走强（<b>H2 r = +0.836</b>）提升海外炼厂开工与废油补库，通过油脂替代传导至马棕/DCE；另一方面，2026 年中东冲突推动 ICE 柴油大涨时，能源属性直接拉升棕榈油，但分母暴涨反而压缩 RME 升水（故呈强负相关）；反之 9–11 月莱茵河低水位造成欧洲局部 RME 升水暴涨而国际柴油回落时，棕榈油因失去能源锚反而承压。</p>
+                </div>
+                <div class="tr-analysis-sec tr-signal-box">
+                  <h4>🎯 实盘交易建构信号</h4>
+                  <p>用此图<b>甄别棕榈油行情的性质</b>：若 <b>欧洲生柴毛利健康扩张 + RME 升水收窄（柴油强势驱动）</b>，属于真能源+真需求共振，宜顺势做多 P0；若仅见 <b>RME 升水飙升（局部物流瓶颈）但国际柴油与 HVO 毛利走弱</b>，切忌线性外推至亚洲棕榈油，逢高布局 P0 空单或正反套切换。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Full Top-15 Quantitative Audit Table for DCE P0 -->
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">📊 DCE 棕榈油主力 (P0) vs Argus 全库 2026 相关性全景 Top 15 审计表</span><span class="card-sub">基准采用内部多源整理 MCP 2026 全年 DCE 棕榈油主力连续（P2605→P2609→P0，229 交易日）</span></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="c">排名</th>
+                  <th>Argus 指标名称</th>
+                  <th>类型</th>
+                  <th class="r">样本天数</th>
+                  <th class="r">2026 水平 r</th>
+                  <th class="r">拟合度 R²</th>
+                  <th class="r">5日变动 r</th>
+                  <th class="r">H2 相关性</th>
+                  <th class="c">最优领先/滞后</th>
+                  <th class="r">最新值</th>
+                </tr>
+              </thead>
+              <tbody id="trDceTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TR TAB 3: EUROPE GASOIL / RME / HVO ==================== -->
+      <section class="tr-tab-panel" id="trtab-eu">
+        <!-- EU Pair 1 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="tr-rank-tag">欧洲主线 Top #1 · 柴油能源 × 碳票镜像锚</span>
+              <span class="card-title">ICE 柴油 7–28 天远期 vs 英国 RTFC 碳票及 FAME0 / UCOME 对柴油升水</span>
+              <span class="card-sub">欧洲生柴「化石柴油替代 + 减排合规票据」双轨定价核心机制</span>
+            </div>
+            <div class="tr-metrics-strip" id="trStatsEu1"></div>
+          </div>
+          <div class="card-body">
+            <div class="tr-pair-grid">
+              <div><div id="chartTrEu1" class="tr-chart-box"></div></div>
+              <div class="tr-analysis-box">
+                <div class="tr-analysis-sec">
+                  <h4>📌 量化实证特征（2026 全年 n=241）</h4>
+                  <p>ICE 柴油与英国 RTFC 证书呈强镜像负相关（<b>水平 r = -0.938</b>，<b>5日变动 r = -0.741</b>，H2 <b>-0.850</b>）；同时与 FAME0 对柴油升水（<b>r = -0.807，5日 -0.817</b>）及 UCOME 对柴油升水（<b>r = -0.805，5日 -0.834</b>）高度反向同步。</p>
+                </div>
+                <div class="tr-analysis-sec">
+                  <h4>🧠 合理性解释：柴油涨→生柴升水收窄→碳票自动回落</h4>
+                  <p>欧洲生柴掺混经济性由「成品生柴相对柴油的价差 − 减排票据收益」平衡。当 ICE 柴油走强时，生柴对柴油的物理溢价自然收窄、掺混经济性改善，因此英国 RTFC 与欧洲减排票据价格反向回落；反之柴油下跌时，合规票据暴涨兜底生柴现货价格，避免掺混停滞。</p>
+                </div>
+                <div class="tr-analysis-sec tr-signal-box">
+                  <h4>🎯 实盘交易建构信号</h4>
+                  <p>利用 <b>ICE 柴油 × RTFC/生柴升水</b> 监控欧洲合规端真实紧张度：若 <b>ICE 柴油大涨的同时 RTFC 与生柴升水拒绝收窄（反而同涨）</b>，说明欧洲出现极度罕见的物理供应硬缺口（如莱茵河断航或反倾销截断），属于强烈的欧生柴/菜油多头加速信号。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- EU Pair 2 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="tr-rank-tag">欧洲主线 Top #2 · 菜籽甲酯 RME 利润与冷滤锚</span>
+              <span class="card-title">欧洲菜籽甲酯 RME (FOB ARA) vs RME 加工净毛利及荷兰菜籽油 RSO</span>
+              <span class="card-sub">德国取消双倍计数 + 冬季冷滤点溢价下，RME 利润成为菜油需求核心先行指标</span>
+            </div>
+            <div class="tr-metrics-strip" id="trStatsEu2"></div>
+          </div>
+          <div class="card-body">
+            <div class="tr-pair-grid">
+              <div><div id="chartTrEu2" class="tr-chart-box"></div></div>
+              <div class="tr-analysis-box">
+                <div class="tr-analysis-sec">
+                  <h4>📌 量化实证特征（2026 全年 n=242）</h4>
+                  <p>欧洲 RME 现货与 RME 加工净毛利呈极强正相关（<b>r = +0.870，5日变动 +0.822，H2 飙升至 +0.951</b>），与 RME−RSO 粗价差达 <b>+0.875</b>；同时 RME 与欧阿生柴价差同步高达 <b>+0.994</b>、与欧洲出厂 UCO 达 <b>+0.896</b>。</p>
+                </div>
+                <div class="tr-analysis-sec">
+                  <h4>🧠 合理性解释：需求驱动利润扩张，反哺欧洲菜籽油压榨</h4>
+                  <p>2026 下半年德国取消 Annex IX 双倍计数叠加北欧/中欧冬季低温冷滤点（CFPP -10°C）刚需，令高寒适配的 RME 成为稀缺标的；RME 现货涨幅大幅跑赢荷兰菜油 RSO，加工毛利与 RME 价格形成 <b>+0.951</b> 强共振，锁定欧洲菜籽压榨厂开工率。</p>
+                </div>
+                <div class="tr-analysis-sec tr-signal-box">
+                  <h4>🎯 实盘交易建构信号</h4>
+                  <p>在 <b>9 月–次年 2 月冬季窗口</b>，紧盯 <b>RME 加工净毛利与 RME−FAME0 价差</b>：当 RME 毛利持续走阔且荷兰菜油 RSO 相对滞涨时，具备高赔率的 <b>多欧洲菜籽/菜油（MATIF / RSO）或空菜豆油价差收敛</b> 机会；春季转暖后 RME 溢价回落则是兑现节点。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- EU Pair 3 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="tr-rank-tag">欧洲主线 Top #3 · HVO II 加氢毛利与亚欧 HEFA 传导</span>
+              <span class="card-title">欧洲 HVO II (FOB ARA) vs HVO II 加工毛利、新加坡 HVO II 及欧洲 SAF</span>
+              <span class="card-sub">德国 B7 物理墙引爆 HVO 刚需（1–9月 +403%）· 欧洲溢价直连亚洲 HEFA/棕榈废油</span>
+            </div>
+            <div class="tr-metrics-strip" id="trStatsEu3"></div>
+          </div>
+          <div class="card-body">
+            <div class="tr-pair-grid">
+              <div><div id="chartTrEu3" class="tr-chart-box"></div></div>
+              <div class="tr-analysis-box">
+                <div class="tr-analysis-sec">
+                  <h4>📌 量化实证特征（2026 全年 n=239–242）</h4>
+                  <p>欧洲 HVO II 与自身加氢加工毛利几乎 1:1 锁定（<b>r = +0.940，5日变动 +0.991，H2 +0.992</b>）；跨区域方面，与新加坡 HVO II 高度联动（<b>r = +0.803，H2 跃升至 +0.910</b>），与欧洲 SAF 航煤达 <b>+0.744</b>。</p>
+                </div>
+                <div class="tr-analysis-sec">
+                  <h4>🧠 合理性解释：欧盟反倾销重塑亚欧 HEFA 价差，毛利决定原料抢购上限</h4>
+                  <p>在传统 FAME 受 B7 掺混上限卡死后，欧洲 2026–2027 全部新增 GHG 减排压力几乎全数落在 HVO 与 SAF 身上。随着 11 月欧盟对中/新发起 SAF 反倾销立案（C/2026/6262），欧洲本土与东南亚合规 HEFA 装置的加工毛利中枢决定全球 UCO/POME/PFAD 的采购天花板。</p>
+                </div>
+                <div class="tr-analysis-sec tr-signal-box">
+                  <h4>🎯 实盘交易建构信号</h4>
+                  <p>以 <b>欧洲 HVO II 毛利 × 新加坡 HVO II 同步性</b> 判断亚洲废油与棕榈油外需强弱：两者 H2 相关性达 <b>+0.910</b>，一旦欧洲 HVO II 毛利见顶回落并伴随欧新价差收窄，往往预示亚洲 UCO/POME 出口买盘即将转弱。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Full Top-15 Quantitative Audit Table for EU ICE Gasoil -->
+        <div class="card">
+          <div class="card-header">
+            <div><span class="card-title">📊 欧洲 ICE 柴油 (7–28天远期) vs 全库 2026 相关性全景 Top 15 审计表</span><span class="card-sub">覆盖欧洲生柴现货、对柴油升水、加工毛利、合规碳票与亚欧跨区价差（242 交易日）</span></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="c">排名</th>
+                  <th>指标名称</th>
+                  <th>类型</th>
+                  <th class="r">样本天数</th>
+                  <th class="r">2026 水平 r</th>
+                  <th class="r">拟合度 R²</th>
+                  <th class="r">5日变动 r</th>
+                  <th class="r">H2 相关性</th>
+                  <th class="c">最优领先/滞后</th>
+                  <th class="r">最新值</th>
+                </tr>
+              </thead>
+              <tbody id="trEuTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TR TAB 4: GLOBAL BIOFUEL LISTED LEADERS (10 COMPANIES / 3 TIERS) ==================== -->
+      <section class="tr-tab-panel" id="trtab-equities">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <div class="seg-switch" id="trEqTierSwitch">
+            <button class="seg-btn active" data-eqt="core_eu_us" type="button">欧美纯生柴核心 (3)</button>
+            <button class="seg-btn" data-eqt="us_majors" type="button">美国炼油/油气巨头 (3)</button>
+            <button class="seg-btn" data-eqt="cn_ashare" type="button">中国 A 股生柴/SAF (4)</button>
+          </div>
+          <span class="card-sub" id="trEqTierHint">核心实证：欧美纯生柴扣裂解偏相关 +0.29~+0.43；美炼油巨头偏相关归零（传统柴油裂解主导）；中国上游 UCO 山高环能正偏相关 +0.31</span>
+        </div>
+
+        <div class="ustf-kpi-strip" id="trEqKpiStrip" style="margin-bottom:12px;"></div>
+
+        <!-- Leader Stock / Purified Ratio vs Spot Biofuel Margin & Compliance Credit -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="tr-rank-tag" id="trEqRankTag">美股纯 RD/废油龙头 · 拐点预警温度计</span>
+              <span class="card-title" id="trEqChartTitle">达令配料 (DAR) 股价 / 提纯比价 vs 美湾 RD 利润与 D4 RIN</span>
+              <span class="card-sub" id="trEqChartSub">切换「提纯比价」可剔除原油/柴油裂解或大盘 Beta，专看 RFS/45Z/RIN、欧洲 SAF 或中国生柴毛利定价</span>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <div class="seg-switch" id="trEqCompanySwitch">
+                <button class="seg-btn active" data-eqc="DAR" type="button">🇺🇸 DAR 达令配料</button>
+                <button class="seg-btn" data-eqc="CLMT" type="button">🇺🇸 CLMT 卡鲁梅特</button>
+                <button class="seg-btn" data-eqc="NESTE.HE" type="button">🇪🇺 NESTE.HE 耐思特</button>
+              </div>
+              <div class="seg-switch" id="trEqModeSwitch">
+                <button class="seg-btn active" data-eqm="price" type="button">绝对股价</button>
+                <button class="seg-btn" data-eqm="ratio" type="button">提纯比价 (扣板块Beta)</button>
+              </div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="tr-metrics-strip" id="trStatsEq" style="margin-bottom:10px;"></div>
+            <div class="tr-pair-grid">
+              <div><div id="chartTrEqMain" class="tr-chart-box"></div></div>
+              <div class="tr-analysis-box" id="trEqAnalysisBox"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quarterly Biofuel Volume/Revenue & YoY/Profit Chart + Tier Comparison Table -->
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <span class="card-title" id="trEqQChartTitle">过去 5 年季度生柴销量 (万吨) 与季度同比 %</span>
+                <span class="card-sub" id="trEqQChartSub">官方季报长周期追踪 · 一键切换「同比增速%」与「盈利指标」</span>
+              </div>
+              <div class="seg-switch" id="trEqQModeSwitch">
+                <button class="seg-btn active" data-eqqm="yoy" id="trEqQBtnYoy" type="button">销量 + 季度同比%</button>
+                <button class="seg-btn" data-eqqm="margin" id="trEqQBtnMargin" type="button">销量 + 单位盈利</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="chartTrEqQuarter" style="width:100%;height:345px;"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <span class="card-title" id="trEqTableTitle">📊 欧美中生柴上市龙头 · 季度产销同比与盈利台账</span>
+                <span class="card-sub" id="trEqTableSub">自动高亮当前所选龙头 · 按分组展示最新至历史季度（来源：公司季报 / SEC / 翡翠AI）</span>
+              </div>
+            </div>
+            <div class="table-wrap" style="max-height:372px;">
+              <table class="ustf-pro-table">
+                <thead>
+                  <tr>
+                    <th>龙头公司</th>
+                    <th class="c">季度</th>
+                    <th class="r" id="trEqThVol">销量 (万吨)</th>
+                    <th class="r">季度同比%</th>
+                    <th id="trEqThNative">原口径 &amp; 产能/SAF</th>
+                    <th class="r" id="trEqThMargin">单位盈利 / 毛利净利</th>
+                  </tr>
+                </thead>
+                <tbody id="trEqFinTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div><!-- /#module-trading -->
+
+    <!-- ==================== MODULE 4: OIL WORLD - BIODIESEL (油世界-生柴) ==================== -->
+    <div class="module-section" id="module-oilworld">
+      <div class="ustf-hero ow-hero">
+        <div class="ustf-hero-top">
+          <div style="flex:1;min-width:280px;">
+            <div class="ustf-hero-title">📰 油世界-生柴（OIL WORLD 全球生物柴油专题监测）</div>
+            <div class="ustf-hero-sub" id="owHeroSub">源自翡翠AI数据库《农产品机构报告精选》：系统汇集 OIL WORLD 周报 / 月报 / 快讯中的全球生物柴油与 HVO 产量预测、油脂与 UCO 原料投料、跨境贸易流及核心评论</div>
+            <div class="ustf-hero-badges" id="owHeroBadges" style="margin-top:7px;"></div>
+          </div>
+          <div class="ustf-hero-actions">
+            <button class="ustf-btn-export-primary" id="btnExportOwXlsx" type="button">📥 导出油世界-生柴 Excel (.xlsx)</button>
+          </div>
+        </div>
+        <div class="ustf-kpi-strip" id="owKpiStrip"></div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="card-title" id="owChart1Title">油世界：全球生物柴油 / HVO 产量预测（2025–2027E）</span>
+              <span class="card-sub" id="owChart1Sub">Mn T · 2027E 达 71.9 Mn T 新高，同比增幅由 6.4 放缓至 2.6 Mn T</span>
+            </div>
+            <div class="seg-switch" id="owChart1Switch">
+              <button class="seg-btn active" data-owc1="global" type="button">全球总量</button>
+              <button class="seg-btn" data-owc1="countries" type="button">美/巴/加对比</button>
+              <button class="seg-btn" data-owc1="feedstock" type="button">原料投料结构</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="chartOwMain" style="width:100%;height:320px;"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="card-title" id="owChart2Title">油世界：美国 10 月生柴及原料进口分项（Thd T）</span>
+              <span class="card-sub" id="owChart2Sub">10 月油脂及 UCO 净进口暴增 39% 至 0.90 Mn T，生柴进口创 2 年高点</span>
+            </div>
+            <div class="seg-switch" id="owChart2Switch">
+              <button class="seg-btn active" data-owc2="us_imp" type="button">美10月进口</button>
+              <button class="seg-btn" data-owc2="us_uco" type="button">美UCO来源国</button>
+              <button class="seg-btn" data-owc2="reg_hl" type="button">德/泰/南美/加亮点</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="chartOwTrade" style="width:100%;height:320px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Regional Commentary Cards -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="card-title">🌍 油世界 · 五大区域生柴核心评论与投研要点</span>
+            <span class="card-sub">聚焦美国 SRE/进口、巴西 B16/阿巴对欧出口、德国 GHG/HVO、东南亚棕榈油厄尔尼诺周期与全球 UCO 贸易重构</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="ow-region-grid" id="owRegionalGrid"></div>
+        </div>
+      </div>
+
+      <!-- Structured Quantitative Ledger Table -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="card-title">📊 油世界-生柴 · 核心量化数据台账</span>
+            <span class="card-sub" id="owMetricsCount">全部来自翡翠AI数据库 OIL WORLD 原文核对数据</span>
+          </div>
+          <div class="ow-filter-bar">
+            <div class="seg-switch" id="owRegionFilter">
+              <button class="seg-btn active" data-owreg="ALL" type="button">全部</button>
+              <button class="seg-btn" data-owreg="GLOBAL" type="button">全球/加</button>
+              <button class="seg-btn" data-owreg="US" type="button">美国</button>
+              <button class="seg-btn" data-owreg="EU" type="button">欧盟</button>
+              <button class="seg-btn" data-owreg="LATAM" type="button">巴西/阿根廷</button>
+              <button class="seg-btn" data-owreg="SEA" type="button">印尼/马/泰</button>
+            </div>
+            <input type="text" class="ow-search-input" id="owSearchInput" placeholder="搜索指标 / 原料 / 国家..." />
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>区域</th>
+                <th>类别</th>
+                <th>指标名称</th>
+                <th class="r">油世界数据 / 预测</th>
+                <th>变动 / 对比</th>
+                <th>统计周期</th>
+                <th class="c">报告日期</th>
+                <th>核心注释与逻辑</th>
+              </tr>
+            </thead>
+            <tbody id="owMetricsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Chronological Reports Archive -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="card-title">📚 油世界历期报告 · 生柴专题数据与评论归档</span>
+            <span class="card-sub">按日期倒序收录翡翠AI数据库近三周全部 OIL WORLD 周报 / 月报 / 快讯生柴精编</span>
+          </div>
+          <div class="seg-switch" id="owReportTypeFilter">
+            <button class="seg-btn active" data-owrt="ALL" type="button">全部</button>
+            <button class="seg-btn" data-owrt="周报" type="button">周报</button>
+            <button class="seg-btn" data-owrt="月报" type="button">月报</button>
+            <button class="seg-btn" data-owrt="快讯" type="button">快讯</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="ow-reports-list" id="owReportsFeed"></div>
+        </div>
+      </div>
+    </div><!-- /#module-oilworld -->
+  </main>
+
+  <!-- ==================== HISTORICAL TREND MODAL ==================== -->
+  <div class="modal-backdrop" id="trendModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <span class="modal-title" id="modalTitle">历史走势</span>
+          <span class="card-sub" id="modalSub"></span>
+        </div>
+        <div class="modal-head-right">
+          <div class="modal-range-bar" id="modalRangeBar">
+            <button type="button" class="modal-range-btn" data-mrange="1m">近1月</button>
+            <button type="button" class="modal-range-btn" data-mrange="3m">近3月</button>
+            <button type="button" class="modal-range-btn" data-mrange="6m">近6月</button>
+            <button type="button" class="modal-range-btn active" data-mrange="1y">近1年</button>
+            <button type="button" class="modal-range-btn" data-mrange="3y">近3年</button>
+            <button type="button" class="modal-range-btn" data-mrange="5y">近5年</button>
+          </div>
+          <button class="modal-close" id="btnCloseModal" type="button">&times;</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="mini-stats" id="modalStats" style="margin-bottom:10px;"></div>
+        <div id="chartModal" class="chart-box"></div>
+        <div class="formula-note" id="modalFormula" style="display:none;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ONE-CLICK MULTI-SOURCE UPDATE MODAL ==================== -->
+  <div class="modal-backdrop" id="oneClickUpdateModal" role="dialog" aria-modal="true" aria-labelledby="ocuModalTitle">
+    <div class="modal-dialog ocu-dialog">
+      <div class="modal-header ocu-header">
+        <div>
+          <div class="ocu-eyebrow">ONE-CLICK UPDATE CENTER · ARGUS × 翡翠AI × 实证市场信息 × 官方数据</div>
+          <span class="modal-title" id="ocuModalTitle">🔄 全球生柴全源一键更新中心</span>
+        </div>
+        <button class="modal-close" id="btnCloseOcuModal" type="button" aria-label="关闭弹窗">&times;</button>
+      </div>
+      <div class="modal-body ocu-body">
+        <!-- Freshness Overview Strip -->
+        <div class="ocu-fresh-bar" id="ocuFreshBar">
+          <div class="ocu-fresh-item"><span class="ocu-f-lbl">Argus 日报</span><strong class="ocu-f-val num" id="ocuDateArgus">--</strong></div>
+          <div class="ocu-fresh-item"><span class="ocu-f-lbl">翡翠AI (P0/快讯)</span><strong class="ocu-f-val num" id="ocuDateFeicui">--</strong></div>
+          <div class="ocu-fresh-item"><span class="ocu-f-lbl">能源裂解 / EIA</span><strong class="ocu-f-val num" id="ocuDateEnergy">--</strong></div>
+          <div class="ocu-fresh-item"><span class="ocu-f-lbl">欧官方海关</span><strong class="ocu-f-val num" id="ocuDateEu">--</strong></div>
+          <div class="ocu-fresh-item"><span class="ocu-f-lbl">美欧跨大西洋</span><strong class="ocu-f-val num" id="ocuDateTa">--</strong></div>
+          <div class="ocu-fresh-item"><span class="ocu-f-lbl">生产门户 Z盘</span><strong class="ocu-f-val" id="ocuStateZ">--</strong></div>
+        </div>
+
+        <!-- Step 1: Argus Report Update Panel -->
+        <section class="ocu-section">
+          <div class="ocu-sec-head">
+            <div class="ocu-sec-title">📄 第一步：Argus 报告更新界面（直连报告源网站自动抓取 / 本地文件上传）</div>
+            <div class="ocu-sec-actions">
+              <a class="ocu-link-btn" id="ocuPortalLink" href="http://183.136.199.54:3202/reports" target="_blank" rel="noopener noreferrer">🌐 浏览器打开源网站 ↗</a>
+              <label class="ocu-chk-label" title="勾选后重新解析 D:\agus 目录全部 PDF/ZIP">
+                <input type="checkbox" id="ocuFullArgusChk" />
+                <span>重扫 D:\agus</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Primary Mode: Direct Portal Connector (No Manual PDF Download Needed) -->
+          <div class="ocu-portal-box" id="ocuPortalBox">
+            <div class="ocu-portal-head">
+              <div class="ocu-portal-title">🚀 自动直连报告源网站抓取（无需手工下载 PDF）</div>
+              <span class="ocu-portal-badge" id="ocuPortalBadge">检测连接状态…</span>
+            </div>
+
+            <!-- Login Form (shown when not logged in) -->
+            <div class="ocu-portal-login" id="ocuPortalLoginBox">
+              <div class="ocu-login-grid">
+                <label class="ocu-field"><span>源网站地址</span><input type="text" id="ocuPortalUrl" value="http://183.136.199.54:3202" /></label>
+                <label class="ocu-field"><span>用户名</span><input type="text" id="ocuPortalUser" placeholder="输入 CBNB 账号" autocomplete="username" /></label>
+                <label class="ocu-field"><span>密码</span><input type="password" id="ocuPortalPass" placeholder="输入密码（仅本地直连）" autocomplete="current-password" /></label>
+                <div class="ocu-login-btn-wrap">
+                  <button class="ocu-btn-secondary" id="btnOcuPortalLogin" type="button">🔐 登录并检测新报告</button>
+                </div>
+              </div>
+              <details class="ocu-cookie-wrap">
+                <summary>备选：若已在浏览器登录，可直接粘贴 Cookie 连接</summary>
+                <div class="ocu-cookie-row">
+                  <input type="text" class="ocu-text-input" id="ocuPortalCookie" placeholder="粘贴 Cookie 头（例如 session=...）" />
+                  <button class="ocu-btn-ghost" id="btnOcuPortalCookieLogin" type="button">用 Cookie 连接</button>
+                </div>
+              </details>
+            </div>
+
+            <!-- Connected State + Live Report List (shown when logged in) -->
+            <div class="ocu-portal-connected hidden" id="ocuPortalConnectedBox">
+              <div class="ocu-portal-conn-bar">
+                <span class="ocu-portal-conn-info" id="ocuPortalConnInfo">已连接报告源网站</span>
+                <div class="ocu-portal-conn-btns">
+                  <button class="ocu-btn-primary ocu-btn-sm" id="btnOcuPortalPullLatest" type="button">🚀 一键直连抓取最新报告并全源同步</button>
+                  <button class="ocu-btn-ghost ocu-btn-sm" id="btnOcuPortalRefreshList" type="button">↻ 查新</button>
+                  <button class="ocu-btn-ghost ocu-btn-sm" id="btnOcuPortalLogout" type="button">退出</button>
+                </div>
+              </div>
+              <div class="ocu-portal-list" id="ocuPortalReportList"></div>
+            </div>
+            <div class="ocu-upload-log" id="ocuPortalMsg"></div>
+          </div>
+
+          <!-- Secondary Mode 1: Local PDF/ZIP/JSON Upload (Collapsible) -->
+          <details class="ocu-quick-wrap" id="ocuUploadWrap">
+            <summary class="ocu-quick-summary">📥 备选方式一：手动拖拽 / 上传本地 Argus PDF · ZIP · JSON 文件</summary>
+            <div class="ocu-quick-body">
+              <div class="ocu-dropzone" id="ocuDropZone" tabindex="0" role="button" aria-label="上传 Argus 报告文件">
+                <input type="file" id="ocuFileInput" accept=".pdf,.zip,.json" multiple hidden />
+                <div class="ocu-dz-icon">📥</div>
+                <div class="ocu-dz-main">点击选择或拖拽最新 <strong>Argus Biofuels / Americas Biofuels (.pdf / .zip)</strong> 或 <strong>增量 .json</strong> 到此处</div>
+                <div class="ocu-dz-sub">PDF / ZIP 自动归档至本地 <code>D:\agus\</code> 并触发解析；JSON 自动归档至 <code>portal_updates/</code> 或 <code>daily_briefings/</code></div>
+              </div>
+              <div class="ocu-upload-log" id="ocuUploadLog"></div>
+              <div class="ocu-recent-files" id="ocuRecentFiles"></div>
+            </div>
+          </details>
+
+          <!-- Secondary Mode 2: Collapsible Quick Key Quotes / JSON Patch -->
+          <details class="ocu-quick-wrap" id="ocuQuickPatchWrap">
+            <summary class="ocu-quick-summary">📝 备选方式二：快捷补录当日核心报价 / 粘贴 JSON 增量</summary>
+            <div class="ocu-quick-body">
+              <div class="ocu-quick-grid">
+                <label class="ocu-field"><span>报告日期</span><input type="date" id="ocuPatchDate" /></label>
+                <label class="ocu-field"><span>EU RME ($/t)</span><input type="number" step="0.01" id="ocuQ_eu_rme_fob" placeholder="1575.0" /></label>
+                <label class="ocu-field"><span>EU FAME0 ($/t)</span><input type="number" step="0.01" id="ocuQ_eu_fame0_fob" placeholder="1353.0" /></label>
+                <label class="ocu-field"><span>EU UCOME ($/t)</span><input type="number" step="0.01" id="ocuQ_eu_ucome_fob" placeholder="1482.07" /></label>
+                <label class="ocu-field"><span>EU HVO II ($/t)</span><input type="number" step="0.01" id="ocuQ_eu_hvo2_fob" placeholder="2181.84" /></label>
+                <label class="ocu-field"><span>EU SAF ($/t)</span><input type="number" step="0.01" id="ocuQ_eu_saf_ara" placeholder="2123.04" /></label>
+                <label class="ocu-field"><span>ICE 柴油 ($/t)</span><input type="number" step="0.01" id="ocuQ_eu_ice_gasoil" placeholder="1010.07" /></label>
+                <label class="ocu-field"><span>US D4 RIN (¢)</span><input type="number" step="0.001" id="ocuQ_us_rin_d4" placeholder="168.75" /></label>
+                <label class="ocu-field"><span>US LA R99 (¢)</span><input type="number" step="0.01" id="ocuQ_us_r99_la_hop" placeholder="330.16" /></label>
+                <label class="ocu-field"><span>US RD均利 (¢)</span><input type="number" step="0.01" id="ocuQ_us_rd_margin_avg" placeholder="241.44" /></label>
+                <label class="ocu-field"><span>中国 HVO II ($/t)</span><input type="number" step="0.01" id="ocuQ_cn_hvo2_fob" placeholder="1570.0" /></label>
+                <label class="ocu-field"><span>马六甲 HVO ($/t)</span><input type="number" step="0.01" id="ocuQ_sea_hvo2_fob" placeholder="1955.0" /></label>
+              </div>
+              <div class="ocu-quick-extra">
+                <input type="text" class="ocu-text-input" id="ocuPatchHeadline" placeholder="可选：当日 Argus 关键要点一句话摘要" />
+                <textarea class="ocu-json-input" id="ocuPatchJson" rows="3" placeholder="或直接粘贴完整 portal_updates / daily_briefings JSON（填写此栏时将优先按 JSON 整体写入）"></textarea>
+              </div>
+              <div class="ocu-quick-actions">
+                <button class="ocu-btn-secondary" id="btnOcuQuickPatch" type="button">💾 写入 Argus 增量并联动全源同步</button>
+              </div>
+            </div>
+          </details>
+        </section>
+
+        <!-- Step 2: Unified Multi-Source Sync Pipeline -->
+        <section class="ocu-section">
+          <div class="ocu-sec-head">
+            <div class="ocu-sec-title">🔄 第二步：联动同步 翡翠AI 数据库 × 实证市场信息 × 官方数据 × 生产门户</div>
+            <span class="ocu-built-at" id="ocuBuiltAt">上次构建：--</span>
+          </div>
+          <div class="ocu-progress-wrap" id="ocuProgressWrap">
+            <div class="ocu-progress-bar"><div class="ocu-progress-fill" id="ocuProgressFill"></div></div>
+            <div class="ocu-summary-bar" id="ocuSummaryBar">就绪：点击下方「⚡ 一键全源同步更新」即可按序更新 Argus、翡翠AI、官方能源/海关、实证市场信息与生产门户。</div>
+          </div>
+          <div class="ocu-stage-list" id="ocuStageList"></div>
+        </section>
+
+        <div class="ocu-footer">
+          <div class="ocu-footer-note">📌 仅刷新底层数据与简报，不改动任何页面栏目与布局；完成后自动无刷新重载当前面板。</div>
+          <div class="ocu-footer-btns">
+            <button class="ocu-btn-ghost" id="btnOcuCheckStatus" type="button">↻ 刷新状态</button>
+            <button class="ocu-btn-primary" id="btnOcuRunAll" type="button">⚡ 一键全源同步更新</button>
+            <button class="ocu-btn-ghost" id="btnCloseOcuModalFoot" type="button">关闭</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="./refined_products.js"></script>
+  <script src="./app.js"></script>
+  <script src="./sd_trade.js"></script>
+  <script src="./trading_construct.js"></script>
+</body>
+</html>
